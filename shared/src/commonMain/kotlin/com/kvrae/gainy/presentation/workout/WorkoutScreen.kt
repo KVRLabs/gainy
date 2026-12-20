@@ -21,7 +21,7 @@ import com.kvrae.gainy.domain.model.SetType
 import com.kvrae.gainy.domain.model.WorkoutExercise
 import com.kvrae.gainy.domain.model.WorkoutSet
 import com.kvrae.gainy.presentation.common.formatDuration
-import com.kvrae.gainy.presentation.common.formatWeight
+import com.kvrae.gainy.presentation.common.asWeight
 import com.kvrae.gainy.presentation.exercises.ExercisesViewModel
 import com.kvrae.gainy.presentation.routines.ExercisePickerDialog
 import kotlinx.coroutines.delay
@@ -282,7 +282,7 @@ private fun ExerciseSessionCard(
 private fun LoggedSetRow(number: Int, set: WorkoutSet, onDelete: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            "$number. ${set.reps} reps @ ${formatWeight(set.weight)} kg" +
+            "$number. ${set.reps} reps @ ${set.weight.asWeight()}" +
                 if (set.type == SetType.WARMUP) " (warm-up)" else "",
             modifier = Modifier.weight(1f)
         )

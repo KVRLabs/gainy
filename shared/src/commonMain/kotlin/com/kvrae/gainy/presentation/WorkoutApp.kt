@@ -2,6 +2,7 @@ package com.kvrae.gainy.presentation
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,9 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.kvrae.gainy.presentation.navigation.ChatRoute
+import com.kvrae.gainy.presentation.navigation.SettingsRoute
+import com.kvrae.gainy.presentation.common.LocalWeightUnit
+import androidx.compose.runtime.CompositionLocalProvider
 import com.kvrae.gainy.presentation.navigation.TopLevelDestination
 import com.kvrae.gainy.di.AppContainer
 import com.kvrae.gainy.presentation.chat.ChatViewModel
@@ -38,7 +42,10 @@ fun App(container: AppContainer) {
             WorkoutViewModel(container.workoutRepository, container.routineRepository)
         }
         val chatViewModel = viewModel { ChatViewModel(container.aiRepository) }
-        GainyApp(viewModel = workoutViewModel, chatViewModel = chatViewModel, container = container)
+        val settings by container.settingsRepository.settings.collectAsStateWithLifecycle()
+        CompositionLocalProvider(LocalWeightUnit provides settings.weightUnit) {
+            GainyApp(viewModel = workoutViewModel, chatViewModel = chatViewModel, container = container)
+        }
     }
 }
 
@@ -66,6 +73,9 @@ fun GainyApp(
                     actions = {
                         IconButton(onClick = { navController.navigate(ChatRoute) }) {
                             Icon(Icons.Default.AutoAwesome, contentDescription = "AI Assistant")
+                        }
+                        IconButton(onClick = { navController.navigate(SettingsRoute) }) {
+                            Icon(Icons.Default.Settings, contentDescription = "Settings")
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(

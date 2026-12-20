@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import com.kvrae.gainy.domain.model.Routine
 import com.kvrae.gainy.presentation.workout.WorkoutUiState
 import com.kvrae.gainy.presentation.common.RoutineCard
+import com.kvrae.gainy.presentation.common.asWeight
 import com.kvrae.gainy.presentation.common.formatDate
 
 @Composable
@@ -113,7 +114,7 @@ private fun PersonalRecordsCard(state: WorkoutUiState) {
             Text("Latest PRs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
             state.personalRecords.take(3).forEach { record ->
-                Text("${record.exerciseName}: ${record.weight} kg x ${record.reps} reps (e1RM ${record.estimated1RM} kg)")
+                Text("${record.exerciseName}: ${record.weight.asWeight()} × ${record.reps} (e1RM ${record.estimated1RM.asWeight()})")
                 Spacer(Modifier.height(4.dp))
             }
         }

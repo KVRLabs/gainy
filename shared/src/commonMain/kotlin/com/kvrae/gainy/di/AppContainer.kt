@@ -6,11 +6,13 @@ import com.kvrae.gainy.data.remote.GeminiApi
 import com.kvrae.gainy.data.repository.AiRepositoryImpl
 import com.kvrae.gainy.data.repository.ExerciseRepositoryImpl
 import com.kvrae.gainy.data.repository.RoutineRepositoryImpl
+import com.kvrae.gainy.data.repository.SettingsRepositoryImpl
 import com.kvrae.gainy.data.repository.WorkoutRepositoryImpl
 import com.kvrae.gainy.data.storage.KeyValueStore
 import com.kvrae.gainy.domain.repository.AiRepository
 import com.kvrae.gainy.domain.repository.ExerciseRepository
 import com.kvrae.gainy.domain.repository.RoutineRepository
+import com.kvrae.gainy.domain.repository.SettingsRepository
 import com.kvrae.gainy.domain.repository.WorkoutRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -32,6 +34,7 @@ class AppContainer(
     val routineRepository: RoutineRepository = RoutineRepositoryImpl(database.routineDao())
     val workoutRepository: WorkoutRepository =
         WorkoutRepositoryImpl(database.workoutDao(), database.routineDao())
+    val settingsRepository: SettingsRepository = SettingsRepositoryImpl(store)
     val aiRepository: AiRepository by lazy { AiRepositoryImpl(GeminiApi(apiKey = geminiApiKey)) }
 
     private val _isReady = MutableStateFlow(false)

@@ -24,6 +24,8 @@ import com.kvrae.gainy.presentation.navigation.HistoryRoute
 import com.kvrae.gainy.presentation.navigation.HomeRoute
 import com.kvrae.gainy.presentation.navigation.RoutineEditorRoute
 import com.kvrae.gainy.presentation.navigation.RoutinesRoute
+import com.kvrae.gainy.presentation.navigation.SettingsRoute
+import com.kvrae.gainy.presentation.settings.SettingsScreen
 import com.kvrae.gainy.presentation.routines.RoutineEditorScreen
 import com.kvrae.gainy.presentation.routines.RoutineEditorViewModel
 import com.kvrae.gainy.presentation.navigation.WorkoutRoute
@@ -130,6 +132,12 @@ fun NavigationHost(
             ExerciseDetailScreen(
                 exerciseId = entry.toRoute<ExerciseDetailRoute>().exerciseId,
                 repository = container.exerciseRepository,
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable<SettingsRoute> {
+            SettingsScreen(
+                repository = container.settingsRepository,
                 onBack = { navController.popBackStack() },
             )
         }

@@ -14,6 +14,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object ChatRoute
 @Serializable data object ExercisesRoute
 @Serializable data object HistoryRoute
+@Serializable data object SettingsRoute
 @Serializable data class RoutineEditorRoute(val routineId: String? = null)
 @Serializable data class ExerciseDetailRoute(val exerciseId: String)
 

@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.kvrae.gainy.domain.model.SetType
 import com.kvrae.gainy.domain.model.Workout
 import com.kvrae.gainy.presentation.common.formatDate
-import com.kvrae.gainy.presentation.common.formatWeight
+import com.kvrae.gainy.presentation.common.asWeight
 import kotlin.math.roundToLong
 
 @Composable
@@ -81,7 +81,7 @@ private fun WorkoutHistoryCard(workout: Workout, onDelete: () -> Unit) {
                     Text(workout.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
                         "${formatDate(workout.startedAt)} • ${workout.durationSeconds / 60} min • " +
-                            "${formatWeight(workout.totalVolume())} kg volume",
+                            "${workout.totalVolume().asWeight()} volume",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -95,9 +95,10 @@ private fun WorkoutHistoryCard(workout: Workout, onDelete: () -> Unit) {
             workout.exercises.forEach { entry ->
                 val working = entry.sets.filter { it.type != SetType.WARMUP }
                 val best = working.maxByOrNull { it.weight }
+                val bestWeight = best?.weight?.asWeight()
                 val summary = buildString {
                     append("${working.size} sets")
-                    if (best != null) append(" • best ${formatWeight(best.weight)} kg × ${best.reps}")
+                    if (best != null) append(" • best $bestWeight × ${best.reps}")
                 }
                 Text("${entry.exercise.name}: $summary", style = MaterialTheme.typography.bodyMedium)
             }
