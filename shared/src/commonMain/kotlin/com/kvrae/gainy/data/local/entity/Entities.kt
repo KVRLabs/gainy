@@ -140,3 +140,13 @@ data class WorkoutSetEntity(
     @ColumnInfo(defaultValue = "1") val isCompleted: Boolean = true,
     val rpe: Double? = null,
 )
+
+@Entity(tableName = "body_measurements", indices = [Index("type", "date")])
+data class BodyMeasurementEntity(
+    @PrimaryKey val id: String,
+    /** Name of [com.kvrae.gainy.domain.model.MeasurementType]. */
+    val type: String,
+    /** Kilograms for body weight, percent for body fat, centimeters for lengths. */
+    val value: Double,
+    val date: Long,
+)

@@ -44,3 +44,12 @@ class PlateCalculatorTest {
         assertEquals(102.1, kgTo(WeightUnit.KG, toKg(WeightUnit.LB, 225.0)))
     }
 }
+
+class LengthUnitsTest {
+    @Test
+    fun lengthsFollowTheWeightUnit() {
+        assertEquals(80.0, com.kvrae.gainy.domain.usecase.cmTo(WeightUnit.KG, 80.0))
+        assertEquals(31.5, com.kvrae.gainy.domain.usecase.cmTo(WeightUnit.LB, 80.0))
+        assertEquals(80.0, com.kvrae.gainy.domain.usecase.cmTo(WeightUnit.KG, com.kvrae.gainy.domain.usecase.toCm(WeightUnit.LB, 31.496)))
+    }
+}
