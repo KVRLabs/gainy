@@ -2,7 +2,7 @@ package com.kvrae.gainy.presentation.workout
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
@@ -17,6 +17,8 @@ import com.kvrae.gainy.core.currentTimeMillis
 import com.kvrae.gainy.domain.model.Exercise
 import com.kvrae.gainy.domain.model.SetType
 import com.kvrae.gainy.domain.model.WorkoutExercise
+import com.kvrae.gainy.domain.usecase.supersetLabels
+import com.kvrae.gainy.presentation.common.SupersetLabel
 import com.kvrae.gainy.presentation.common.formatDuration
 import com.kvrae.gainy.presentation.exercises.ExercisesViewModel
 import com.kvrae.gainy.presentation.routines.ExercisePickerDialog
@@ -33,6 +35,8 @@ fun WorkoutScreen(
     setActions: SetActions,
     onAddSet: (String) -> Unit,
     onRestChange: (String, Int) -> Unit,
+    onSupersetWithNext: (String) -> Unit,
+    onRemoveFromSuperset: (String) -> Unit,
     onAddExercise: (Exercise) -> Unit,
     onRemoveExercise: (String) -> Unit,
     onFinishWorkout: () -> Unit,
@@ -117,10 +121,15 @@ fun WorkoutScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-            items(activeWorkout.exercises, key = { it.id }) { entry ->
+            val supersets = supersetLabels(activeWorkout.exercises.map { it.supersetGroup })
+            itemsIndexed(activeWorkout.exercises, key = { _, entry -> entry.id }) { index, entry ->
                 var notes by remember(entry.id) { mutableStateOf(entry.notes) }
                 ExerciseSessionCard(
                     entry = entry,
+                    supersetLabel = supersets[index],
+                    canSupersetWithNext = index < activeWorkout.exercises.lastIndex,
+                    onSupersetWithNext = { onSupersetWithNext(entry.id) },
+                    onRemoveFromSuperset = { onRemoveFromSuperset(entry.id) },
                     notes = notes,
                     onUpdateNotes = { notes = it; onUpdateExerciseNotes(entry.id, it) },
                     setActions = setActions,
@@ -190,6 +199,10 @@ private fun WorkoutSessionHeader(
 @Composable
 private fun ExerciseSessionCard(
     entry: WorkoutExercise,
+    supersetLabel: String?,
+    canSupersetWithNext: Boolean,
+    onSupersetWithNext: () -> Unit,
+    onRemoveFromSuperset: () -> Unit,
     notes: String,
     onUpdateNotes: (String) -> Unit,
     setActions: SetActions,
@@ -215,12 +228,14 @@ private fun ExerciseSessionCard(
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp)) {
-                Text(
-                    entry.exercise.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
+                Column(Modifier.weight(1f)) {
+                    if (supersetLabel != null) SupersetLabel(supersetLabel)
+                    Text(
+                        entry.exercise.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 Box {
                     TextButton(onClick = { restMenuOpen = true }) {
                         Icon(Icons.Default.Timer, contentDescription = null)
@@ -245,6 +260,17 @@ private fun ExerciseSessionCard(
                             text = { Text(if (showNotes) "Hide notes" else "Add notes") },
                             onClick = { showNotes = !showNotes; menuOpen = false }
                         )
+                        if (supersetLabel != null) {
+                            DropdownMenuItem(
+                                text = { Text("Remove from superset") },
+                                onClick = { onRemoveFromSuperset(); menuOpen = false }
+                            )
+                        } else if (canSupersetWithNext) {
+                            DropdownMenuItem(
+                                text = { Text("Superset with next") },
+                                onClick = { onSupersetWithNext(); menuOpen = false }
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text("Remove exercise") },
                             onClick = {

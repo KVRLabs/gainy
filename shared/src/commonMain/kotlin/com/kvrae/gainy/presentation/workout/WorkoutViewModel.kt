@@ -76,6 +76,14 @@ class WorkoutViewModel(
         viewModelScope.launch { workouts.setRestSeconds(workoutExerciseId, seconds) }
     }
 
+    fun supersetWithNext(workoutExerciseId: String) {
+        viewModelScope.launch { workouts.supersetWithNext(workoutExerciseId) }
+    }
+
+    fun removeFromSuperset(workoutExerciseId: String) {
+        viewModelScope.launch { workouts.removeFromSuperset(workoutExerciseId) }
+    }
+
     fun deleteSet(setId: String) {
         viewModelScope.launch { workouts.deleteSet(setId) }
     }

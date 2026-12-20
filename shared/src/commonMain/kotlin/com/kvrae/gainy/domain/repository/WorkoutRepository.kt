@@ -26,6 +26,8 @@ interface WorkoutRepository {
     suspend fun setSetRpe(setId: String, rpe: Double?)
     suspend fun setSetCompleted(setId: String, completed: Boolean)
     suspend fun setRestSeconds(workoutExerciseId: String, seconds: Int)
+    suspend fun supersetWithNext(workoutExerciseId: String)
+    suspend fun removeFromSuperset(workoutExerciseId: String)
     suspend fun deleteSet(setId: String)
     suspend fun finishWorkout()
     suspend fun discardWorkout()

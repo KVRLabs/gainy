@@ -14,6 +14,8 @@ import com.kvrae.gainy.domain.model.Workout
 import com.kvrae.gainy.domain.model.WorkoutSet
 import com.kvrae.gainy.domain.repository.WorkoutRepository
 import com.kvrae.gainy.domain.usecase.estimateOneRepMax
+import com.kvrae.gainy.domain.usecase.linkWithNext
+import com.kvrae.gainy.domain.usecase.unlink
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -166,6 +168,22 @@ class WorkoutRepositoryImpl(
 
     override suspend fun setRestSeconds(workoutExerciseId: String, seconds: Int) =
         workoutDao.updateRestSeconds(workoutExerciseId, seconds)
+
+    override suspend fun supersetWithNext(workoutExerciseId: String) =
+        regroup(workoutExerciseId) { groups, index -> linkWithNext(groups, index) }
+
+    override suspend fun removeFromSuperset(workoutExerciseId: String) =
+        regroup(workoutExerciseId) { groups, index -> unlink(groups, index) }
+
+    private suspend fun regroup(workoutExerciseId: String, change: (List<Int?>, Int) -> List<Int?>) = mutex.withLock {
+        val entry = workoutDao.getWorkoutExercise(workoutExerciseId) ?: return@withLock
+        val siblings = workoutDao.exercisesFor(entry.workoutId)
+        val index = siblings.indexOfFirst { it.id == workoutExerciseId }
+        val updated = change(siblings.map { it.supersetGroup }, index)
+        siblings.forEachIndexed { i, sibling ->
+            if (sibling.supersetGroup != updated[i]) workoutDao.updateSupersetGroup(sibling.id, updated[i])
+        }
+    }
 
     override suspend fun removeExercise(workoutExerciseId: String) =
         workoutDao.deleteWorkoutExercise(workoutExerciseId)

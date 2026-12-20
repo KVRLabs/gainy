@@ -7,6 +7,8 @@ import com.kvrae.gainy.domain.model.Exercise
 import com.kvrae.gainy.domain.model.RoutineExercise
 import com.kvrae.gainy.domain.repository.RoutineRepository
 import com.kvrae.gainy.domain.repository.SettingsRepository
+import com.kvrae.gainy.domain.usecase.linkWithNext
+import com.kvrae.gainy.domain.usecase.unlink
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -74,7 +76,12 @@ class RoutineEditorViewModel(
     }
 
     fun removeAt(index: Int) = _uiState.update { state ->
-        state.copy(exercises = state.exercises.filterIndexed { i, _ -> i != index })
+        val groups = unlink(state.exercises.map { it.supersetGroup }, index)
+        state.copy(
+            exercises = state.exercises
+                .mapIndexed { i, e -> e.copy(supersetGroup = groups[i]) }
+                .filterIndexed { i, _ -> i != index }
+        )
     }
 
     fun move(from: Int, to: Int) = _uiState.update { state ->
@@ -82,6 +89,15 @@ class RoutineEditorViewModel(
         val list = state.exercises.toMutableList()
         list.add(to, list.removeAt(from))
         state.copy(exercises = list)
+    }
+
+    fun supersetWithNext(index: Int) = regroup { linkWithNext(it, index) }
+
+    fun removeFromSuperset(index: Int) = regroup { unlink(it, index) }
+
+    private fun regroup(change: (List<Int?>) -> List<Int?>) = _uiState.update { state ->
+        val groups = change(state.exercises.map { it.supersetGroup })
+        state.copy(exercises = state.exercises.mapIndexed { i, e -> e.copy(supersetGroup = groups[i]) })
     }
 
     fun save() {

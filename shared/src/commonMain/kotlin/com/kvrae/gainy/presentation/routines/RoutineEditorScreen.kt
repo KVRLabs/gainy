@@ -49,7 +49,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import com.kvrae.gainy.domain.model.Exercise
 import com.kvrae.gainy.domain.model.RoutineExercise
 import com.kvrae.gainy.domain.usecase.toKg
+import com.kvrae.gainy.domain.usecase.supersetLabels
 import com.kvrae.gainy.presentation.common.LocalWeightUnit
+import com.kvrae.gainy.presentation.common.SupersetLabel
 import com.kvrae.gainy.presentation.common.formatDuration
 import com.kvrae.gainy.presentation.common.formatWeightValue
 import com.kvrae.gainy.presentation.settings.REST_PRESETS
@@ -124,9 +126,14 @@ fun RoutineEditorScreen(
                     fontWeight = FontWeight.Bold,
                 )
             }
+            val labels = supersetLabels(state.exercises.map { it.supersetGroup })
             itemsIndexed(state.exercises, key = { _, entry -> entry.id }) { index, entry ->
                 RoutineExerciseRow(
                     entry = entry,
+                    supersetLabel = labels[index],
+                    canSupersetWithNext = index < state.exercises.lastIndex,
+                    onSupersetWithNext = { viewModel.supersetWithNext(index) },
+                    onRemoveFromSuperset = { viewModel.removeFromSuperset(index) },
                     onChange = { transform -> viewModel.updateExercise(index, transform) },
                     canMoveUp = index > 0,
                     canMoveDown = index < state.exercises.lastIndex,
@@ -149,6 +156,10 @@ fun RoutineEditorScreen(
 @Composable
 private fun RoutineExerciseRow(
     entry: RoutineExercise,
+    supersetLabel: String?,
+    canSupersetWithNext: Boolean,
+    onSupersetWithNext: () -> Unit,
+    onRemoveFromSuperset: () -> Unit,
     onChange: ((RoutineExercise) -> RoutineExercise) -> Unit,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
@@ -168,6 +179,7 @@ private fun RoutineExerciseRow(
         Column(Modifier.padding(start = 16.dp, end = 4.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(top = 12.dp)) {
+                    if (supersetLabel != null) SupersetLabel(supersetLabel)
                     Text(entry.exercise.name, fontWeight = FontWeight.SemiBold)
                     Text(entry.exercise.summary(), style = MaterialTheme.typography.bodySmall)
                 }
@@ -218,22 +230,29 @@ private fun RoutineExerciseRow(
                     modifier = Modifier.weight(1.2f),
                 )
             }
-            Box {
-                TextButton(onClick = { restMenuOpen = true }) {
-                    Icon(Icons.Default.Timer, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text("Rest ${formatDuration(entry.restSeconds)}")
-                }
-                DropdownMenu(expanded = restMenuOpen, onDismissRequest = { restMenuOpen = false }) {
-                    REST_PRESETS.forEach { seconds ->
-                        DropdownMenuItem(
-                            text = { Text(formatDuration(seconds)) },
-                            onClick = {
-                                onChange { it.copy(restSeconds = seconds) }
-                                restMenuOpen = false
-                            },
-                        )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box {
+                    TextButton(onClick = { restMenuOpen = true }) {
+                        Icon(Icons.Default.Timer, contentDescription = null)
+                        Spacer(Modifier.width(4.dp))
+                        Text("Rest ${formatDuration(entry.restSeconds)}")
                     }
+                    DropdownMenu(expanded = restMenuOpen, onDismissRequest = { restMenuOpen = false }) {
+                        REST_PRESETS.forEach { seconds ->
+                            DropdownMenuItem(
+                                text = { Text(formatDuration(seconds)) },
+                                onClick = {
+                                    onChange { it.copy(restSeconds = seconds) }
+                                    restMenuOpen = false
+                                },
+                            )
+                        }
+                    }
+                }
+                if (supersetLabel != null) {
+                    TextButton(onClick = onRemoveFromSuperset) { Text("Remove from superset") }
+                } else if (canSupersetWithNext) {
+                    TextButton(onClick = onSupersetWithNext) { Text("Superset with next") }
                 }
             }
         }

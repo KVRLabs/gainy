@@ -112,6 +112,8 @@ fun NavigationHost(
                 },
                 onAddSet = { viewModel.addSet(it) },
                 onRestChange = { id, seconds -> viewModel.setRestSeconds(id, seconds) },
+                onSupersetWithNext = { viewModel.supersetWithNext(it) },
+                onRemoveFromSuperset = { viewModel.removeFromSuperset(it) },
                 onAddExercise = { viewModel.addExercise(it.id) },
                 onRemoveExercise = { viewModel.removeExercise(it) },
                 onFinishWorkout = {
