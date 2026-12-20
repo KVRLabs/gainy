@@ -137,7 +137,15 @@ class WorkoutRepositoryImpl(
         )
     }
 
-    override suspend fun addSet(workoutExerciseId: String) = mutex.withLock {
+    override fun observeWorkout(id: String): Flow<Workout?> =
+        workoutDao.observeWorkout(id).map { it?.toDomain() }
+
+    override suspend fun updateWorkoutDetails(id: String, title: String, notes: String) {
+        workoutDao.updateTitle(id, title.trim().ifEmpty { "Workout" })
+        workoutDao.updateNotes(id, notes)
+    }
+
+    override suspend fun addSet(workoutExerciseId: String, completed: Boolean) = mutex.withLock {
         val last = workoutDao.setsFor(workoutExerciseId).lastOrNull()
         workoutDao.insertSets(
             listOf(
@@ -149,8 +157,8 @@ class WorkoutRepositoryImpl(
                     weight = last?.weight ?: 0.0,
                     type = SetType.NORMAL.name,
                     rir = null,
-                    completedAt = 0,
-                    isCompleted = false,
+                    completedAt = if (completed) currentTimeMillis() else 0,
+                    isCompleted = completed,
                 )
             )
         )

@@ -22,6 +22,9 @@ import com.kvrae.gainy.presentation.chat.ChatViewModel
 import com.kvrae.gainy.presentation.dashboard.DashboardScreen
 import com.kvrae.gainy.presentation.navigation.ChatRoute
 import com.kvrae.gainy.presentation.history.HistoryScreen
+import com.kvrae.gainy.presentation.history.WorkoutDetailScreen
+import com.kvrae.gainy.presentation.history.WorkoutDetailViewModel
+import com.kvrae.gainy.presentation.navigation.WorkoutDetailRoute
 import com.kvrae.gainy.presentation.navigation.HistoryRoute
 import com.kvrae.gainy.presentation.navigation.HomeRoute
 import com.kvrae.gainy.presentation.navigation.RoutineEditorRoute
@@ -131,8 +134,14 @@ fun NavigationHost(
         composable<HistoryRoute> {
             HistoryScreen(
                 history = state.history,
+                onOpenWorkout = { navController.navigate(WorkoutDetailRoute(it.id)) },
                 onDeleteWorkout = { viewModel.deleteWorkout(it) },
             )
+        }
+        composable<WorkoutDetailRoute> { entry ->
+            val workoutId = entry.toRoute<WorkoutDetailRoute>().workoutId
+            val detailViewModel = viewModel { WorkoutDetailViewModel(workoutId, container.workoutRepository) }
+            WorkoutDetailScreen(viewModel = detailViewModel, onBack = { navController.popBackStack() })
         }
         composable<ExercisesRoute> {
             val exercisesViewModel = viewModel { ExercisesViewModel(container.exerciseRepository) }

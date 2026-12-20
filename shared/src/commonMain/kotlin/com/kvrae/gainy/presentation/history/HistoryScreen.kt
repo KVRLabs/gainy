@@ -37,6 +37,7 @@ import kotlin.math.roundToLong
 @Composable
 fun HistoryScreen(
     history: List<Workout>,
+    onOpenWorkout: (Workout) -> Unit,
     onDeleteWorkout: (String) -> Unit,
 ) {
     var pendingDelete by remember { mutableStateOf<Workout?>(null) }
@@ -67,14 +68,14 @@ fun HistoryScreen(
         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
     ) {
         items(history, key = { it.id }) { workout ->
-            WorkoutHistoryCard(workout, onDelete = { pendingDelete = workout })
+            WorkoutHistoryCard(workout, onClick = { onOpenWorkout(workout) }, onDelete = { pendingDelete = workout })
         }
     }
 }
 
 @Composable
-private fun WorkoutHistoryCard(workout: Workout, onDelete: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+private fun WorkoutHistoryCard(workout: Workout, onClick: () -> Unit, onDelete: () -> Unit) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

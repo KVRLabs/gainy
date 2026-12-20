@@ -10,6 +10,8 @@ interface WorkoutRepository {
     fun observeActiveWorkout(): Flow<Workout?>
     fun observeHistory(): Flow<List<Workout>>
     fun observePersonalRecords(): Flow<List<PersonalRecord>>
+    fun observeWorkout(id: String): Flow<Workout?>
+    suspend fun updateWorkoutDetails(id: String, title: String, notes: String)
 
     /** Starts a workout from a routine (or an empty one). Returns the existing active workout if there is one. */
     suspend fun startWorkout(routineId: String?): String
@@ -17,8 +19,8 @@ interface WorkoutRepository {
     suspend fun removeExercise(workoutExerciseId: String)
     suspend fun updateNotes(notes: String)
     suspend fun updateExerciseNotes(workoutExerciseId: String, notes: String)
-    /** Adds a planned set copying the last set's values. */
-    suspend fun addSet(workoutExerciseId: String)
+    /** Adds a set copying the last set's values; planned (unchecked) unless [completed]. */
+    suspend fun addSet(workoutExerciseId: String, completed: Boolean = false)
 
     /** Updates a set's reps and weight (kilograms). */
     suspend fun updateSet(setId: String, reps: Int, weightKg: Double)

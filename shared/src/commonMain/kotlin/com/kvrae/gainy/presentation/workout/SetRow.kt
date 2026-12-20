@@ -59,14 +59,14 @@ class SetActions(
 )
 
 @Composable
-fun SetTableHeader() {
+fun SetTableHeader(showCheck: Boolean = true) {
     val unit = LocalWeightUnit.current
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
         HeaderCell("Set", Modifier.width(40.dp))
         HeaderCell("Previous", Modifier.weight(1.3f))
         HeaderCell(unit.label, Modifier.weight(1f))
         HeaderCell("Reps", Modifier.weight(1f))
-        HeaderCell("", Modifier.width(48.dp))
+        if (showCheck) HeaderCell("", Modifier.width(48.dp))
     }
 }
 
@@ -91,6 +91,7 @@ fun SetRow(
     label: String,
     previous: WorkoutSet?,
     actions: SetActions,
+    showCheck: Boolean = true,
 ) {
     val dismissState = rememberSwipeToDismissBoxState()
     SwipeToDismissBox(
@@ -106,12 +107,18 @@ fun SetRow(
             }
         },
     ) {
-        SetRowContent(set, label, previous, actions)
+        SetRowContent(set, label, previous, actions, showCheck)
     }
 }
 
 @Composable
-private fun SetRowContent(set: WorkoutSet, label: String, previous: WorkoutSet?, actions: SetActions) {
+private fun SetRowContent(
+    set: WorkoutSet,
+    label: String,
+    previous: WorkoutSet?,
+    actions: SetActions,
+    showCheck: Boolean,
+) {
     val unit = LocalWeightUnit.current
     var weight by remember(set.id, unit) { mutableStateOf(formatWeightValue(set.weight, unit)) }
     var reps by remember(set.id) { mutableStateOf(set.reps.toString()) }
@@ -132,7 +139,7 @@ private fun SetRowContent(set: WorkoutSet, label: String, previous: WorkoutSet?,
         )
     }
 
-    val background = if (set.isCompleted) {
+    val background = if (set.isCompleted && showCheck) {
         MaterialTheme.colorScheme.secondaryContainer
     } else {
         MaterialTheme.colorScheme.surfaceContainerLow
@@ -189,7 +196,7 @@ private fun SetRowContent(set: WorkoutSet, label: String, previous: WorkoutSet?,
             keyboardType = KeyboardType.Number,
             modifier = Modifier.weight(1f),
         )
-        Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) {
+        if (showCheck) Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) {
             FilledIconToggleButton(
                 checked = set.isCompleted,
                 onCheckedChange = { actions.onToggleCompleted(set) },
