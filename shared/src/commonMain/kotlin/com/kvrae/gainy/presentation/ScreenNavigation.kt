@@ -81,7 +81,7 @@ fun NavigationHost(
         }
         composable<RoutineEditorRoute> { entry ->
             val routineId = entry.toRoute<RoutineEditorRoute>().routineId
-            val editorViewModel = viewModel { RoutineEditorViewModel(routineId, container.routineRepository) }
+            val editorViewModel = viewModel { RoutineEditorViewModel(routineId, container.routineRepository, container.settingsRepository) }
             val pickerViewModel = viewModel { ExercisesViewModel(container.exerciseRepository) }
             RoutineEditorScreen(
                 viewModel = editorViewModel,

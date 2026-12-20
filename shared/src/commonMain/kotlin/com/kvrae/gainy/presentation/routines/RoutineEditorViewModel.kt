@@ -2,8 +2,11 @@ package com.kvrae.gainy.presentation.routines
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.kvrae.gainy.core.randomId
 import com.kvrae.gainy.domain.model.Exercise
+import com.kvrae.gainy.domain.model.RoutineExercise
 import com.kvrae.gainy.domain.repository.RoutineRepository
+import com.kvrae.gainy.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,7 +18,7 @@ data class RoutineEditorUiState(
     val isLoading: Boolean = false,
     val name: String = "",
     val description: String = "",
-    val exercises: List<Exercise> = emptyList(),
+    val exercises: List<RoutineExercise> = emptyList(),
     val showNameError: Boolean = false,
     val isSaved: Boolean = false,
 )
@@ -23,6 +26,7 @@ data class RoutineEditorUiState(
 class RoutineEditorViewModel(
     private val routineId: String?,
     private val routines: RoutineRepository,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(RoutineEditorUiState(isNew = routineId == null, isLoading = routineId != null))
@@ -37,7 +41,7 @@ class RoutineEditorViewModel(
                         isLoading = false,
                         name = routine?.name.orEmpty(),
                         description = routine?.description.orEmpty(),
-                        exercises = routine?.exercises?.map { entry -> entry.exercise }.orEmpty(),
+                        exercises = routine?.exercises.orEmpty(),
                     )
                 }
             }
@@ -50,8 +54,23 @@ class RoutineEditorViewModel(
 
     /** Adds the exercise, or removes it if it is already in the routine. */
     fun toggleExercise(exercise: Exercise) = _uiState.update { state ->
-        val exists = state.exercises.any { it.id == exercise.id }
-        state.copy(exercises = if (exists) state.exercises.filterNot { it.id == exercise.id } else state.exercises + exercise)
+        val exists = state.exercises.any { it.exercise.id == exercise.id }
+        val updated = if (exists) {
+            state.exercises.filterNot { it.exercise.id == exercise.id }
+        } else {
+            state.exercises + RoutineExercise(
+                id = randomId(),
+                exercise = exercise,
+                notes = "",
+                restSeconds = settings.settings.value.defaultRestSeconds,
+            )
+        }
+        state.copy(exercises = updated)
+    }
+
+    /** Updates one exercise's targets (sets, reps, weight in kg, rest). */
+    fun updateExercise(index: Int, transform: (RoutineExercise) -> RoutineExercise) = _uiState.update { state ->
+        state.copy(exercises = state.exercises.mapIndexed { i, entry -> if (i == index) transform(entry) else entry })
     }
 
     fun removeAt(index: Int) = _uiState.update { state ->
@@ -76,7 +95,7 @@ class RoutineEditorViewModel(
                 id = routineId,
                 name = state.name,
                 description = state.description,
-                exerciseIds = state.exercises.map { it.id },
+                exercises = state.exercises,
             )
             _uiState.update { it.copy(isSaved = true) }
         }

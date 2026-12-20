@@ -41,7 +41,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.text.input.KeyboardType
 import com.kvrae.gainy.domain.model.Exercise
+import com.kvrae.gainy.domain.model.RoutineExercise
+import com.kvrae.gainy.domain.usecase.toKg
+import com.kvrae.gainy.presentation.common.LocalWeightUnit
+import com.kvrae.gainy.presentation.common.formatDuration
+import com.kvrae.gainy.presentation.common.formatWeightValue
+import com.kvrae.gainy.presentation.settings.REST_PRESETS
 import com.kvrae.gainy.presentation.exercises.ExerciseList
 import com.kvrae.gainy.presentation.exercises.ExercisesViewModel
 import com.kvrae.gainy.presentation.exercises.summary
@@ -60,7 +71,7 @@ fun RoutineEditorScreen(
     if (showPicker) {
         ExercisePickerDialog(
             pickerViewModel = pickerViewModel,
-            selectedIds = state.exercises.map { it.id }.toSet(),
+            selectedIds = state.exercises.map { it.exercise.id }.toSet(),
             onToggle = viewModel::toggleExercise,
             onDismiss = { showPicker = false },
         )
@@ -113,9 +124,10 @@ fun RoutineEditorScreen(
                     fontWeight = FontWeight.Bold,
                 )
             }
-            itemsIndexed(state.exercises, key = { _, exercise -> exercise.id }) { index, exercise ->
+            itemsIndexed(state.exercises, key = { _, entry -> entry.id }) { index, entry ->
                 RoutineExerciseRow(
-                    exercise = exercise,
+                    entry = entry,
+                    onChange = { transform -> viewModel.updateExercise(index, transform) },
                     canMoveUp = index > 0,
                     canMoveDown = index < state.exercises.lastIndex,
                     onMoveUp = { viewModel.move(index, index - 1) },
@@ -136,26 +148,94 @@ fun RoutineEditorScreen(
 
 @Composable
 private fun RoutineExerciseRow(
-    exercise: Exercise,
+    entry: RoutineExercise,
+    onChange: ((RoutineExercise) -> RoutineExercise) -> Unit,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
     onRemove: () -> Unit,
 ) {
+    val unit = LocalWeightUnit.current
+    var sets by remember(entry.id) { mutableStateOf(entry.targetSets.toString()) }
+    var reps by remember(entry.id) { mutableStateOf(entry.targetReps?.toString().orEmpty()) }
+    var weight by remember(entry.id, unit) {
+        mutableStateOf(entry.targetWeight?.let { formatWeightValue(it, unit) }.orEmpty())
+    }
+    var restMenuOpen by remember { mutableStateOf(false) }
+
     Card(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp)) {
-            Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
-                Text(exercise.name, fontWeight = FontWeight.SemiBold)
-                Text(exercise.summary(), style = MaterialTheme.typography.bodySmall)
+        Column(Modifier.padding(start = 16.dp, end = 4.dp, bottom = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(top = 12.dp)) {
+                    Text(entry.exercise.name, fontWeight = FontWeight.SemiBold)
+                    Text(entry.exercise.summary(), style = MaterialTheme.typography.bodySmall)
+                }
+                IconButton(onClick = onMoveUp, enabled = canMoveUp) {
+                    Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Move up")
+                }
+                IconButton(onClick = onMoveDown, enabled = canMoveDown) {
+                    Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Move down")
+                }
+                IconButton(onClick = onRemove) { Icon(Icons.Default.Close, contentDescription = "Remove") }
             }
-            IconButton(onClick = onMoveUp, enabled = canMoveUp) {
-                Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Move up")
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(end = 12.dp),
+            ) {
+                OutlinedTextField(
+                    value = sets,
+                    onValueChange = { value ->
+                        sets = value.filter(Char::isDigit).take(2)
+                        sets.toIntOrNull()?.let { n -> onChange { it.copy(targetSets = n.coerceIn(1, 20)) } }
+                    },
+                    label = { Text("Sets") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedTextField(
+                    value = reps,
+                    onValueChange = { value ->
+                        reps = value.filter(Char::isDigit).take(3)
+                        onChange { it.copy(targetReps = reps.toIntOrNull()) }
+                    },
+                    label = { Text("Reps") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedTextField(
+                    value = weight,
+                    onValueChange = { value ->
+                        weight = value.replace(',', '.')
+                        onChange { it.copy(targetWeight = weight.toDoubleOrNull()?.let { w -> toKg(unit, w) }) }
+                    },
+                    label = { Text(unit.label) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.weight(1.2f),
+                )
             }
-            IconButton(onClick = onMoveDown, enabled = canMoveDown) {
-                Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Move down")
+            Box {
+                TextButton(onClick = { restMenuOpen = true }) {
+                    Icon(Icons.Default.Timer, contentDescription = null)
+                    Spacer(Modifier.width(4.dp))
+                    Text("Rest ${formatDuration(entry.restSeconds)}")
+                }
+                DropdownMenu(expanded = restMenuOpen, onDismissRequest = { restMenuOpen = false }) {
+                    REST_PRESETS.forEach { seconds ->
+                        DropdownMenuItem(
+                            text = { Text(formatDuration(seconds)) },
+                            onClick = {
+                                onChange { it.copy(restSeconds = seconds) }
+                                restMenuOpen = false
+                            },
+                        )
+                    }
+                }
             }
-            IconButton(onClick = onRemove) { Icon(Icons.Default.Close, contentDescription = "Remove") }
         }
     }
 }
