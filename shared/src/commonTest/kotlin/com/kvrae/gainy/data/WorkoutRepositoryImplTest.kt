@@ -143,15 +143,4 @@ class WorkoutRepositoryImplTest {
         assertNull(workoutDao.getActive())
         assertEquals(1, workoutDao.workouts.size)
     }
-
-    @Test
-    fun loggedSetsGetIncreasingPositions() = runTest {
-        repository.startWorkout(null)
-        repository.addExercise("bench")
-        val entryId = workoutDao.workoutExercises.values.single().id
-        repository.logSet(entryId, 5, 100.0, com.kvrae.gainy.domain.model.SetType.NORMAL)
-        repository.logSet(entryId, 5, 100.0, com.kvrae.gainy.domain.model.SetType.NORMAL)
-        // One planned set comes with the added exercise; logged sets follow it.
-        assertEquals(listOf(0, 1, 2), workoutDao.sets.values.map { it.position }.sorted())
-    }
 }

@@ -178,24 +178,6 @@ class WorkoutRepositoryImpl(
     override suspend fun updateExerciseNotes(workoutExerciseId: String, notes: String) =
         workoutDao.updateExerciseNotes(workoutExerciseId, notes)
 
-    override suspend fun logSet(workoutExerciseId: String, reps: Int, weight: Double, type: SetType) =
-        mutex.withLock {
-            workoutDao.insertSets(
-                listOf(
-                    WorkoutSetEntity(
-                        id = randomId(),
-                        workoutExerciseId = workoutExerciseId,
-                        position = workoutDao.nextSetPosition(workoutExerciseId),
-                        reps = reps,
-                        weight = weight,
-                        type = type.name,
-                        rir = null,
-                        completedAt = currentTimeMillis(),
-                    )
-                )
-            )
-        }
-
     override suspend fun deleteSet(setId: String) = workoutDao.deleteSet(setId)
 
     override suspend fun finishWorkout() = mutex.withLock {

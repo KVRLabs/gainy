@@ -3,27 +3,24 @@ package com.kvrae.gainy.presentation.workout
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.kvrae.gainy.core.currentTimeMillis
 import com.kvrae.gainy.domain.model.Exercise
 import com.kvrae.gainy.domain.model.SetType
 import com.kvrae.gainy.domain.model.WorkoutExercise
-import com.kvrae.gainy.domain.model.WorkoutSet
 import com.kvrae.gainy.presentation.common.formatDuration
-import com.kvrae.gainy.presentation.common.asWeight
 import com.kvrae.gainy.presentation.exercises.ExercisesViewModel
 import com.kvrae.gainy.presentation.routines.ExercisePickerDialog
+import com.kvrae.gainy.presentation.settings.REST_PRESETS
 import kotlinx.coroutines.delay
 
 @Composable
@@ -33,8 +30,9 @@ fun WorkoutScreen(
     onBack: () -> Unit,
     onUpdateNotes: (String) -> Unit,
     onUpdateExerciseNotes: (String, String) -> Unit,
-    onLogSet: (String, Int, Double, Boolean) -> Unit,
-    onDeleteSet: (String) -> Unit,
+    setActions: SetActions,
+    onAddSet: (String) -> Unit,
+    onRestChange: (String, Int) -> Unit,
     onAddExercise: (Exercise) -> Unit,
     onRemoveExercise: (String) -> Unit,
     onFinishWorkout: () -> Unit,
@@ -94,15 +92,16 @@ fun WorkoutScreen(
         }
     }
 
-    val exerciseInputs = remember { mutableStateMapOf<String, ExerciseInputState>() }
     // Text fields keep local state; writes go to the database in the background.
     var workoutNotes by remember(activeWorkout.id) { mutableStateOf(activeWorkout.notes) }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
             item {
+                val allSets = activeWorkout.exercises.flatMap { it.sets }
                 WorkoutSessionHeader(
                     title = activeWorkout.title,
+                    progress = "${allSets.count { it.isCompleted }}/${allSets.size} sets done",
                     elapsedSeconds = elapsedSeconds,
                     restSeconds = restSeconds,
                     isRestRunning = isRestRunning,
@@ -119,15 +118,14 @@ fun WorkoutScreen(
                 )
             }
             items(activeWorkout.exercises, key = { it.id }) { entry ->
-                val input = exerciseInputs.getOrPut(entry.id) { ExerciseInputState() }
                 var notes by remember(entry.id) { mutableStateOf(entry.notes) }
                 ExerciseSessionCard(
                     entry = entry,
                     notes = notes,
                     onUpdateNotes = { notes = it; onUpdateExerciseNotes(entry.id, it) },
-                    inputState = input,
-                    onLogSet = { reps, weight, isWarmup -> onLogSet(entry.id, reps, weight, isWarmup) },
-                    onDeleteSet = onDeleteSet,
+                    setActions = setActions,
+                    onAddSet = { onAddSet(entry.id) },
+                    onRestChange = { onRestChange(entry.id, it) },
                     onRemove = { onRemoveExercise(entry.id) },
                 )
             }
@@ -167,6 +165,7 @@ private fun EmptyWorkoutState(onBack: () -> Unit) {
 @Composable
 private fun WorkoutSessionHeader(
     title: String,
+    progress: String,
     elapsedSeconds: Int,
     restSeconds: Int,
     isRestRunning: Boolean,
@@ -177,7 +176,7 @@ private fun WorkoutSessionHeader(
         Column(Modifier.padding(16.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
-            Text("Workout timer: ${formatDuration(elapsedSeconds)}")
+            Text("Workout timer: ${formatDuration(elapsedSeconds)} • $progress")
             Spacer(Modifier.height(8.dp))
             Text("Rest timer: ${formatDuration(restSeconds)}")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -193,105 +192,101 @@ private fun ExerciseSessionCard(
     entry: WorkoutExercise,
     notes: String,
     onUpdateNotes: (String) -> Unit,
-    inputState: ExerciseInputState,
-    onLogSet: (Int, Double, Boolean) -> Unit,
-    onDeleteSet: (String) -> Unit,
+    setActions: SetActions,
+    onAddSet: () -> Unit,
+    onRestChange: (Int) -> Unit,
     onRemove: () -> Unit,
 ) {
     var confirmRemove by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var restMenuOpen by remember { mutableStateOf(false) }
+    var showNotes by remember(entry.id) { mutableStateOf(entry.notes.isNotBlank()) }
+
     if (confirmRemove) {
         AlertDialog(
             onDismissRequest = { confirmRemove = false },
             title = { Text("Remove ${entry.exercise.name}?") },
-            text = { Text("Its ${entry.sets.size} logged sets will be deleted from this workout.") },
+            text = { Text("Its sets will be deleted from this workout.") },
             confirmButton = { TextButton(onClick = { confirmRemove = false; onRemove() }) { Text("Remove") } },
             dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Cancel") } },
         )
     }
 
     Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.padding(vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp)) {
                 Text(
                     entry.exercise.name,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = { if (entry.sets.isEmpty()) onRemove() else confirmRemove = true }) {
-                    Icon(Icons.Default.Close, contentDescription = "Remove exercise")
+                Box {
+                    TextButton(onClick = { restMenuOpen = true }) {
+                        Icon(Icons.Default.Timer, contentDescription = null)
+                        Spacer(Modifier.width(4.dp))
+                        Text(formatDuration(entry.restSeconds))
+                    }
+                    DropdownMenu(expanded = restMenuOpen, onDismissRequest = { restMenuOpen = false }) {
+                        REST_PRESETS.forEach { seconds ->
+                            DropdownMenuItem(
+                                text = { Text("Rest ${formatDuration(seconds)}") },
+                                onClick = { onRestChange(seconds); restMenuOpen = false }
+                            )
+                        }
+                    }
+                }
+                Box {
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(Icons.Default.MoreVert, contentDescription = "Exercise options")
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text(if (showNotes) "Hide notes" else "Add notes") },
+                            onClick = { showNotes = !showNotes; menuOpen = false }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Remove exercise") },
+                            onClick = {
+                                menuOpen = false
+                                if (entry.sets.none { it.isCompleted }) onRemove() else confirmRemove = true
+                            }
+                        )
+                    }
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = notes,
-                onValueChange = onUpdateNotes,
-                label = { Text("Exercise notes") },
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (showNotes) {
                 OutlinedTextField(
-                    value = inputState.reps,
-                    onValueChange = { inputState.reps = it },
-                    label = { Text("Reps") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = inputState.weight,
-                    onValueChange = { inputState.weight = it },
-                    label = { Text("Weight (kg)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
+                    value = notes,
+                    onValueChange = onUpdateNotes,
+                    label = { Text("Exercise notes") },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 )
             }
-            Spacer(Modifier.height(8.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = inputState.isWarmup, onCheckedChange = { inputState.isWarmup = it })
-                    Text("Warm-up")
-                }
-                Button(
-                    onClick = {
-                        val repsCount = inputState.reps.toIntOrNull() ?: 0
-                        val weightValue = inputState.weight.replace(',', '.').toDoubleOrNull() ?: 0.0
-                        onLogSet(repsCount, weightValue, inputState.isWarmup)
-                    },
-                    enabled = (inputState.reps.toIntOrNull() ?: 0) > 0
-                ) { Text("Log set") }
-            }
-            if (entry.sets.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                Text("Logged sets: ${entry.sets.size}", style = MaterialTheme.typography.bodyMedium)
+            Column(Modifier.padding(horizontal = 8.dp)) {
+                SetTableHeader()
+                val labels = setLabels(entry.sets)
+                // Line up "previous" by working-set order, warm-ups with warm-ups.
+                val previousWarmups = entry.previousSets.filter { it.type == SetType.WARMUP }
+                val previousWorking = entry.previousSets.filter { it.type != SetType.WARMUP }
+                var warmupIndex = 0
+                var workingIndex = 0
                 entry.sets.forEachIndexed { index, set ->
-                    LoggedSetRow(index + 1, set, onDelete = { onDeleteSet(set.id) })
+                    val previous = if (set.type == SetType.WARMUP) {
+                        previousWarmups.getOrNull(warmupIndex++)
+                    } else {
+                        previousWorking.getOrNull(workingIndex++)
+                    }
+                    key(set.id) {
+                        SetRow(set = set, label = labels[index], previous = previous, actions = setActions)
+                    }
                 }
+            }
+            TextButton(onClick = onAddSet, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Add, contentDescription = null)
+                Spacer(Modifier.width(4.dp))
+                Text("Add set")
             }
         }
     }
-}
-
-@Composable
-private fun LoggedSetRow(number: Int, set: WorkoutSet, onDelete: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            "$number. ${set.reps} reps @ ${set.weight.asWeight()}" +
-                if (set.type == SetType.WARMUP) " (warm-up)" else "",
-            modifier = Modifier.weight(1f)
-        )
-        IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "Delete set $number") }
-    }
-}
-
-class ExerciseInputState {
-    var reps by mutableStateOf("10")
-    var weight by mutableStateOf("0")
-    var isWarmup by mutableStateOf(false)
 }

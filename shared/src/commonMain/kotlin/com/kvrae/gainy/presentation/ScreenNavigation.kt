@@ -3,6 +3,8 @@ package com.kvrae.gainy.presentation
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import com.kvrae.gainy.presentation.workout.SetActions
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -99,10 +101,17 @@ fun NavigationHost(
                 onUpdateExerciseNotes = { exerciseId, note ->
                     viewModel.updateExerciseNotes(exerciseId, note)
                 },
-                onLogSet = { exerciseId, reps, weight, isWarmup ->
-                    viewModel.logSet(exerciseId, reps, weight, isWarmup)
+                setActions = remember(viewModel) {
+                    SetActions(
+                        onValuesChange = viewModel::updateSet,
+                        onTypeChange = viewModel::setSetType,
+                        onRpeChange = viewModel::setSetRpe,
+                        onToggleCompleted = viewModel::toggleSetCompleted,
+                        onDelete = viewModel::deleteSet,
+                    )
                 },
-                onDeleteSet = { viewModel.deleteSet(it) },
+                onAddSet = { viewModel.addSet(it) },
+                onRestChange = { id, seconds -> viewModel.setRestSeconds(id, seconds) },
                 onAddExercise = { viewModel.addExercise(it.id) },
                 onRemoveExercise = { viewModel.removeExercise(it) },
                 onFinishWorkout = {

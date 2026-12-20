@@ -17,8 +17,6 @@ interface WorkoutRepository {
     suspend fun removeExercise(workoutExerciseId: String)
     suspend fun updateNotes(notes: String)
     suspend fun updateExerciseNotes(workoutExerciseId: String, notes: String)
-    suspend fun logSet(workoutExerciseId: String, reps: Int, weight: Double, type: SetType)
-
     /** Adds a planned set copying the last set's values. */
     suspend fun addSet(workoutExerciseId: String)
 

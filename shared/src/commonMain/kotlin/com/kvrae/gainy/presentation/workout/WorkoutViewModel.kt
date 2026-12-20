@@ -6,6 +6,7 @@ import com.kvrae.gainy.domain.model.PersonalRecord
 import com.kvrae.gainy.domain.model.Routine
 import com.kvrae.gainy.domain.model.SetType
 import com.kvrae.gainy.domain.model.Workout
+import com.kvrae.gainy.domain.model.WorkoutSet
 import com.kvrae.gainy.domain.repository.RoutineRepository
 import com.kvrae.gainy.domain.repository.WorkoutRepository
 import kotlinx.coroutines.flow.SharingStarted
@@ -51,10 +52,28 @@ class WorkoutViewModel(
         viewModelScope.launch { workouts.updateExerciseNotes(workoutExerciseId, notes) }
     }
 
-    fun logSet(workoutExerciseId: String, reps: Int, weight: Double, isWarmup: Boolean) {
-        viewModelScope.launch {
-            workouts.logSet(workoutExerciseId, reps, weight, if (isWarmup) SetType.WARMUP else SetType.NORMAL)
-        }
+    fun updateSet(setId: String, reps: Int, weightKg: Double) {
+        viewModelScope.launch { workouts.updateSet(setId, reps, weightKg) }
+    }
+
+    fun setSetType(setId: String, type: SetType) {
+        viewModelScope.launch { workouts.setSetType(setId, type) }
+    }
+
+    fun setSetRpe(setId: String, rpe: Double?) {
+        viewModelScope.launch { workouts.setSetRpe(setId, rpe) }
+    }
+
+    fun toggleSetCompleted(set: WorkoutSet) {
+        viewModelScope.launch { workouts.setSetCompleted(set.id, !set.isCompleted) }
+    }
+
+    fun addSet(workoutExerciseId: String) {
+        viewModelScope.launch { workouts.addSet(workoutExerciseId) }
+    }
+
+    fun setRestSeconds(workoutExerciseId: String, seconds: Int) {
+        viewModelScope.launch { workouts.setRestSeconds(workoutExerciseId, seconds) }
     }
 
     fun deleteSet(setId: String) {
