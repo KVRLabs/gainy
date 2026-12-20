@@ -17,7 +17,7 @@ import com.kvrae.gainy.presentation.common.formatDate
 fun DashboardScreen(
     state: WorkoutUiState,
     onCreateTemplate: () -> Unit,
-    onOpenRoutines: () -> Unit,
+    onEditRoutine: (Routine) -> Unit,
     onStartWorkout: (Routine) -> Unit,
     onStartEmptyWorkout: () -> Unit,
     onResumeWorkout: () -> Unit,
@@ -61,7 +61,7 @@ fun DashboardScreen(
                 template = template,
                 onStartWorkout = onStartWorkout,
                 onDeleteTemplate = onDeleteTemplate,
-                onEditTemplate = onOpenRoutines
+                onEditTemplate = { onEditRoutine(template) }
             )
         }
 

@@ -32,6 +32,13 @@ fun RoutineCard(
                         Text(template.description, style = MaterialTheme.typography.bodyMedium)
                     }
                     Text("${template.exercises.size} exercises", style = MaterialTheme.typography.bodySmall)
+                    if (template.exercises.isNotEmpty()) {
+                        Text(
+                            template.exercises.joinToString { it.exercise.name },
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 2
+                        )
+                    }
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Button(onClick = { onStartWorkout(template) }) { Text("Start") }

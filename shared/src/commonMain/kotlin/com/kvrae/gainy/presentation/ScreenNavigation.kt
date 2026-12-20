@@ -20,7 +20,10 @@ import com.kvrae.gainy.presentation.chat.ChatViewModel
 import com.kvrae.gainy.presentation.dashboard.DashboardScreen
 import com.kvrae.gainy.presentation.navigation.ChatRoute
 import com.kvrae.gainy.presentation.navigation.HomeRoute
+import com.kvrae.gainy.presentation.navigation.RoutineEditorRoute
 import com.kvrae.gainy.presentation.navigation.RoutinesRoute
+import com.kvrae.gainy.presentation.routines.RoutineEditorScreen
+import com.kvrae.gainy.presentation.routines.RoutineEditorViewModel
 import com.kvrae.gainy.presentation.navigation.WorkoutRoute
 import com.kvrae.gainy.presentation.routines.RoutinesScreen
 import com.kvrae.gainy.presentation.workout.WorkoutScreen
@@ -46,8 +49,8 @@ fun NavigationHost(
         composable<HomeRoute> {
             DashboardScreen(
                 state = state,
-                onCreateTemplate = { navController.navigate(RoutinesRoute) },
-                onOpenRoutines = { navController.navigate(RoutinesRoute) },
+                onCreateTemplate = { navController.navigate(RoutineEditorRoute()) },
+                onEditRoutine = { navController.navigate(RoutineEditorRoute(it.id)) },
                 onStartWorkout = { routine ->
                     viewModel.startWorkout(routine.id)
                     openWorkout()
@@ -63,11 +66,23 @@ fun NavigationHost(
         composable<RoutinesRoute> {
             RoutinesScreen(
                 state = state,
-                onBack = { navController.popBackStack() },
-                onCreateTemplate = { name, description, exercises ->
-                    viewModel.createRoutine(name, description, exercises)
+                onNewRoutine = { navController.navigate(RoutineEditorRoute()) },
+                onEditRoutine = { navController.navigate(RoutineEditorRoute(it.id)) },
+                onStartWorkout = { routine ->
+                    viewModel.startWorkout(routine.id)
+                    openWorkout()
                 },
-                onDeleteTemplate = { viewModel.deleteRoutine(it) },
+                onDeleteRoutine = { viewModel.deleteRoutine(it) },
+            )
+        }
+        composable<RoutineEditorRoute> { entry ->
+            val routineId = entry.toRoute<RoutineEditorRoute>().routineId
+            val editorViewModel = viewModel { RoutineEditorViewModel(routineId, container.routineRepository) }
+            val pickerViewModel = viewModel { ExercisesViewModel(container.exerciseRepository) }
+            RoutineEditorScreen(
+                viewModel = editorViewModel,
+                pickerViewModel = pickerViewModel,
+                onDone = { navController.popBackStack() },
             )
         }
         composable<WorkoutRoute> {

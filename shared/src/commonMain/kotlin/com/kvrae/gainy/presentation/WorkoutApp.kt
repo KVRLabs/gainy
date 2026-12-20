@@ -35,7 +35,7 @@ fun App(container: AppContainer) {
             return@GainyTheme
         }
         val workoutViewModel = viewModel {
-            WorkoutViewModel(container.workoutRepository, container.routineRepository, container.exerciseRepository)
+            WorkoutViewModel(container.workoutRepository, container.routineRepository)
         }
         val chatViewModel = viewModel { ChatViewModel(container.aiRepository) }
         GainyApp(viewModel = workoutViewModel, chatViewModel = chatViewModel, container = container)

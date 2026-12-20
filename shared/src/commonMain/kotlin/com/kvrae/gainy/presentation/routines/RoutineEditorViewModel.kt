@@ -1,0 +1,84 @@
+package com.kvrae.gainy.presentation.routines
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.kvrae.gainy.domain.model.Exercise
+import com.kvrae.gainy.domain.repository.RoutineRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class RoutineEditorUiState(
+    val isNew: Boolean = true,
+    val isLoading: Boolean = false,
+    val name: String = "",
+    val description: String = "",
+    val exercises: List<Exercise> = emptyList(),
+    val showNameError: Boolean = false,
+    val isSaved: Boolean = false,
+)
+
+class RoutineEditorViewModel(
+    private val routineId: String?,
+    private val routines: RoutineRepository,
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(RoutineEditorUiState(isNew = routineId == null, isLoading = routineId != null))
+    val uiState: StateFlow<RoutineEditorUiState> = _uiState.asStateFlow()
+
+    init {
+        if (routineId != null) {
+            viewModelScope.launch {
+                val routine = routines.getRoutine(routineId)
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        name = routine?.name.orEmpty(),
+                        description = routine?.description.orEmpty(),
+                        exercises = routine?.exercises?.map { entry -> entry.exercise }.orEmpty(),
+                    )
+                }
+            }
+        }
+    }
+
+    fun onNameChange(value: String) = _uiState.update { it.copy(name = value, showNameError = false) }
+
+    fun onDescriptionChange(value: String) = _uiState.update { it.copy(description = value) }
+
+    /** Adds the exercise, or removes it if it is already in the routine. */
+    fun toggleExercise(exercise: Exercise) = _uiState.update { state ->
+        val exists = state.exercises.any { it.id == exercise.id }
+        state.copy(exercises = if (exists) state.exercises.filterNot { it.id == exercise.id } else state.exercises + exercise)
+    }
+
+    fun removeAt(index: Int) = _uiState.update { state ->
+        state.copy(exercises = state.exercises.filterIndexed { i, _ -> i != index })
+    }
+
+    fun move(from: Int, to: Int) = _uiState.update { state ->
+        if (to !in state.exercises.indices) return@update state
+        val list = state.exercises.toMutableList()
+        list.add(to, list.removeAt(from))
+        state.copy(exercises = list)
+    }
+
+    fun save() {
+        val state = _uiState.value
+        if (state.name.isBlank()) {
+            _uiState.update { it.copy(showNameError = true) }
+            return
+        }
+        viewModelScope.launch {
+            routines.saveRoutine(
+                id = routineId,
+                name = state.name,
+                description = state.description,
+                exerciseIds = state.exercises.map { it.id },
+            )
+            _uiState.update { it.copy(isSaved = true) }
+        }
+    }
+}

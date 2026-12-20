@@ -6,7 +6,6 @@ import com.kvrae.gainy.domain.model.PersonalRecord
 import com.kvrae.gainy.domain.model.Routine
 import com.kvrae.gainy.domain.model.SetType
 import com.kvrae.gainy.domain.model.Workout
-import com.kvrae.gainy.domain.repository.ExerciseRepository
 import com.kvrae.gainy.domain.repository.RoutineRepository
 import com.kvrae.gainy.domain.repository.WorkoutRepository
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,7 +24,6 @@ data class WorkoutUiState(
 class WorkoutViewModel(
     private val workouts: WorkoutRepository,
     private val routines: RoutineRepository,
-    private val exercises: ExerciseRepository,
 ) : ViewModel() {
 
     val uiState: StateFlow<WorkoutUiState> = combine(
@@ -36,14 +34,6 @@ class WorkoutViewModel(
     ) { routineList, history, records, active ->
         WorkoutUiState(routineList, history, records, active)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WorkoutUiState())
-
-    fun createRoutine(name: String, description: String, exerciseNames: List<String>) {
-        if (name.isBlank()) return
-        viewModelScope.launch {
-            val ids = exerciseNames.filter { it.isNotBlank() }.map { exercises.findOrCreate(it).id }
-            routines.saveRoutine(id = null, name = name, description = description, exerciseIds = ids)
-        }
-    }
 
     fun deleteRoutine(routineId: String) {
         viewModelScope.launch { routines.deleteRoutine(routineId) }
