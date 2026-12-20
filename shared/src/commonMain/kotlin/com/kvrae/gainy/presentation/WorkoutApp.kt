@@ -11,7 +11,13 @@ import androidx.compose.ui.Alignment
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.kvrae.gainy.presentation.navigation.ChatRoute
+import com.kvrae.gainy.presentation.navigation.TopLevelDestination
 import com.kvrae.gainy.di.AppContainer
 import com.kvrae.gainy.presentation.chat.ChatViewModel
 import com.kvrae.gainy.presentation.workout.WorkoutViewModel
@@ -44,21 +50,50 @@ fun GainyApp(
 ) {
     val navController = rememberNavController()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val destination = backStackEntry?.destination
+    val currentTab = TopLevelDestination.entries.firstOrNull { tab ->
+        destination?.hierarchy?.any { it.hasRoute(tab.route::class) } == true
+    }
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Gainy Training") },
-                actions = {
-                    IconButton(onClick = { navController.navigate("chat") }) {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = "AI Assistant")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary
+            // Tabs get the app bar; full-screen flows (workout, chat) draw their own header.
+            if (currentTab != null) {
+                TopAppBar(
+                    title = { Text(currentTab.label) },
+                    actions = {
+                        IconButton(onClick = { navController.navigate(ChatRoute) }) {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = "AI Assistant")
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        titleContentColor = MaterialTheme.colorScheme.onPrimary,
+                        actionIconContentColor = MaterialTheme.colorScheme.onPrimary
+                    )
                 )
-            )
+            }
+        },
+        bottomBar = {
+            if (currentTab != null) {
+                NavigationBar {
+                    TopLevelDestination.entries.forEach { tab ->
+                        NavigationBarItem(
+                            selected = tab == currentTab,
+                            onClick = {
+                                navController.navigate(tab.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = { Icon(tab.icon, contentDescription = null) },
+                            label = { Text(tab.label) }
+                        )
+                    }
+                }
+            }
         }
     ) { innerPadding ->
         NavigationHost(

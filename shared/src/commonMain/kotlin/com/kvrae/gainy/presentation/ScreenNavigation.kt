@@ -2,55 +2,69 @@ package com.kvrae.gainy.presentation
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.kvrae.gainy.presentation.chat.ChatScreen
+import com.kvrae.gainy.presentation.chat.ChatViewModel
 import com.kvrae.gainy.presentation.dashboard.DashboardScreen
+import com.kvrae.gainy.presentation.navigation.ChatRoute
+import com.kvrae.gainy.presentation.navigation.HomeRoute
+import com.kvrae.gainy.presentation.navigation.RoutinesRoute
+import com.kvrae.gainy.presentation.navigation.WorkoutRoute
 import com.kvrae.gainy.presentation.routines.RoutinesScreen
 import com.kvrae.gainy.presentation.workout.WorkoutScreen
+import com.kvrae.gainy.presentation.workout.WorkoutUiState
+import com.kvrae.gainy.presentation.workout.WorkoutViewModel
 
-@androidx.compose.runtime.Composable
+@Composable
 fun NavigationHost(
-    navController: androidx.navigation.NavHostController,
+    navController: NavHostController,
     innerPadding: PaddingValues,
-    state: com.kvrae.gainy.presentation.workout.WorkoutUiState,
-    viewModel: com.kvrae.gainy.presentation.workout.WorkoutViewModel,
-    chatViewModel: com.kvrae.gainy.presentation.chat.ChatViewModel
+    state: WorkoutUiState,
+    viewModel: WorkoutViewModel,
+    chatViewModel: ChatViewModel,
 ) {
+    val openWorkout = { navController.navigate(WorkoutRoute) { launchSingleTop = true } }
+
     NavHost(
         navController = navController,
-        startDestination = "dashboard",
-        modifier = Modifier.padding(innerPadding)
-    )
-    {
-        composable("dashboard") {
+        startDestination = HomeRoute,
+        modifier = Modifier.padding(innerPadding),
+    ) {
+        composable<HomeRoute> {
             DashboardScreen(
                 state = state,
-                onCreateTemplate = { navController.navigate("routines") },
-                onOpenRoutines = { navController.navigate("routines") },
+                onCreateTemplate = { navController.navigate(RoutinesRoute) },
+                onOpenRoutines = { navController.navigate(RoutinesRoute) },
                 onStartWorkout = { routine ->
                     viewModel.startWorkout(routine.id)
-                    navController.navigate("workout")
+                    openWorkout()
                 },
-                onDeleteTemplate = { viewModel.deleteRoutine(it) }
+                onStartEmptyWorkout = {
+                    viewModel.startWorkout(null)
+                    openWorkout()
+                },
+                onResumeWorkout = openWorkout,
+                onDeleteTemplate = { viewModel.deleteRoutine(it) },
             )
         }
-        composable("routines") {
+        composable<RoutinesRoute> {
             RoutinesScreen(
                 state = state,
                 onBack = { navController.popBackStack() },
                 onCreateTemplate = { name, description, exercises ->
                     viewModel.createRoutine(name, description, exercises)
-                    navController.popBackStack()
                 },
-                onDeleteTemplate = { viewModel.deleteRoutine(it) }
+                onDeleteTemplate = { viewModel.deleteRoutine(it) },
             )
         }
-        composable("workout") {
+        composable<WorkoutRoute> {
             WorkoutScreen(
                 state = state,
-                onBack = { navController.popBackStack("dashboard", false) },
+                onBack = { navController.popBackStack() },
                 onUpdateNotes = { viewModel.updateWorkoutNotes(it) },
                 onUpdateExerciseNotes = { exerciseId, note ->
                     viewModel.updateExerciseNotes(exerciseId, note)
@@ -60,18 +74,18 @@ fun NavigationHost(
                 },
                 onFinishWorkout = {
                     viewModel.finishWorkout()
-                    navController.popBackStack("dashboard", false)
+                    navController.popBackStack()
                 },
                 onClear = {
                     viewModel.discardWorkout()
-                    navController.popBackStack("dashboard", false)
-                }
+                    navController.popBackStack()
+                },
             )
         }
-        composable("chat") {
+        composable<ChatRoute> {
             ChatScreen(
                 viewModel = chatViewModel,
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
             )
         }
     }

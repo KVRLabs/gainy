@@ -36,7 +36,6 @@ fun RoutinesScreen(
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = onBack) { Text("Back") }
             Spacer(Modifier.weight(1f))
             Button(onClick = { showCreateDialog.value = true }) { Text("New") }
         }
