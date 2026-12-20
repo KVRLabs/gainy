@@ -38,8 +38,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kvrae.gainy.domain.model.RecordType
 import com.kvrae.gainy.domain.model.Workout
 import com.kvrae.gainy.domain.model.WorkoutExercise
+import com.kvrae.gainy.presentation.common.PrBadge
 import com.kvrae.gainy.presentation.common.asWeight
 import com.kvrae.gainy.presentation.common.formatDate
 import com.kvrae.gainy.presentation.workout.SetActions
@@ -66,13 +68,17 @@ fun WorkoutDetailScreen(viewModel: WorkoutDetailViewModel, onBack: () -> Unit) {
             WorkoutDetailUiState.Loading ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             WorkoutDetailUiState.Deleted -> LaunchedEffect(Unit) { onBack() }
-            is WorkoutDetailUiState.Loaded -> WorkoutDetailContent(current.workout, viewModel)
+            is WorkoutDetailUiState.Loaded -> WorkoutDetailContent(current.workout, current.prs, viewModel)
         }
     }
 }
 
 @Composable
-private fun WorkoutDetailContent(workout: Workout, viewModel: WorkoutDetailViewModel) {
+private fun WorkoutDetailContent(
+    workout: Workout,
+    prs: Map<String, Set<RecordType>>,
+    viewModel: WorkoutDetailViewModel,
+) {
     var title by remember(workout.id) { mutableStateOf(workout.title) }
     var notes by remember(workout.id) { mutableStateOf(workout.notes) }
     val setActions = remember(viewModel) {
@@ -116,6 +122,7 @@ private fun WorkoutDetailContent(workout: Workout, viewModel: WorkoutDetailViewM
         items(workout.exercises, key = { it.id }) { entry ->
             HistoryExerciseCard(
                 entry = entry,
+                records = prs[entry.exercise.id].orEmpty(),
                 setActions = setActions,
                 onAddSet = { viewModel.addSet(entry.id) },
                 onRemove = { viewModel.removeExercise(entry.id) },
@@ -127,6 +134,7 @@ private fun WorkoutDetailContent(workout: Workout, viewModel: WorkoutDetailViewM
 @Composable
 private fun HistoryExerciseCard(
     entry: WorkoutExercise,
+    records: Set<RecordType>,
     setActions: SetActions,
     onAddSet: () -> Unit,
     onRemove: () -> Unit,
@@ -144,12 +152,16 @@ private fun HistoryExerciseCard(
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp)) {
-                Text(
-                    entry.exercise.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        entry.exercise.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    if (records.isNotEmpty()) {
+                        PrBadge(RecordType.entries.filter { it in records }.joinToString { it.label })
+                    }
+                }
                 IconButton(onClick = { confirmRemove = true }) {
                     Icon(Icons.Default.Close, contentDescription = "Remove exercise")
                 }

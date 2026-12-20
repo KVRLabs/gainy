@@ -106,3 +106,21 @@ class ProgressTest {
         assertEquals(0, weeklyStreak(dates, LocalDate.parse("2026-02-04"), utc))
     }
 }
+
+class RecordsByWorkoutTest {
+    private fun set(workout: String, date: Long, weight: Double, reps: Int) =
+        LoggedSet("bench", "Bench", listOf("chest"), workout, date, weight, reps, SetType.NORMAL)
+
+    @Test
+    fun eachWorkoutIsComparedWithEverythingBeforeIt() {
+        val sets = listOf(
+            set("w3", 3, 110.0, 1),
+            set("w1", 1, 100.0, 5),
+            set("w2", 2, 102.5, 5),
+        )
+        val prs = com.kvrae.gainy.domain.usecase.recordsByWorkout(sets)
+        assertEquals(null, prs["w1"])
+        assertEquals(RecordType.entries.toSet(), prs.getValue("w2").getValue("bench"))
+        assertEquals(setOf(RecordType.HEAVIEST), prs.getValue("w3").getValue("bench"))
+    }
+}

@@ -64,22 +64,37 @@ fun exerciseHistory(sets: List<LoggedSet>): List<ExerciseSessionPoint> =
         .sortedBy { it.date }
 
 /**
- * Records set in [workoutId]: for each exercise, the record types where this workout's best
- * beats every earlier workout. A first-ever session is not counted as a PR.
+ * Records set in each workout: for each exercise, the record types where that workout's best
+ * beats every earlier workout. A first-ever session is not counted as a PR. One pass, oldest first.
  */
-fun recordsSetIn(workoutId: String, allSets: List<LoggedSet>): Map<String, Set<RecordType>> {
-    val working = allSets.filter { it.isWorking }
-    val thisWorkout = working.filter { it.workoutId == workoutId }
-    val startedAt = thisWorkout.firstOrNull()?.date ?: return emptyMap()
-    return thisWorkout.groupBy { it.exerciseId }.mapNotNull { (exerciseId, sets) ->
-        val earlier = working.filter { it.exerciseId == exerciseId && it.date < startedAt }
-        if (earlier.isEmpty()) return@mapNotNull null
-        val beaten = RecordType.entries.filter { type ->
-            sets.maxOf { type.valueOf(it) } > earlier.maxOf { type.valueOf(it) }
-        }.toSet()
-        if (beaten.isEmpty()) null else exerciseId to beaten
-    }.toMap()
+fun recordsByWorkout(allSets: List<LoggedSet>): Map<String, Map<String, Set<RecordType>>> {
+    val bestSoFar = mutableMapOf<String, MutableMap<RecordType, Double>>()
+    val result = mutableMapOf<String, Map<String, Set<RecordType>>>()
+    allSets.filter { it.isWorking }
+        .groupBy { it.workoutId }
+        .values
+        .sortedBy { it.first().date }
+        .forEach { workoutSets ->
+            val prs = mutableMapOf<String, Set<RecordType>>()
+            workoutSets.groupBy { it.exerciseId }.forEach { (exerciseId, sets) ->
+                val previous = bestSoFar[exerciseId]
+                val sessionBest = RecordType.entries.associateWith { type -> sets.maxOf { type.valueOf(it) } }
+                if (previous != null) {
+                    val beaten = RecordType.entries.filter { sessionBest.getValue(it) > previous.getValue(it) }.toSet()
+                    if (beaten.isNotEmpty()) prs[exerciseId] = beaten
+                }
+                val updated = previous ?: mutableMapOf()
+                sessionBest.forEach { (type, value) -> updated[type] = maxOf(updated[type] ?: 0.0, value) }
+                bestSoFar[exerciseId] = updated
+            }
+            if (prs.isNotEmpty()) result[workoutSets.first().workoutId] = prs
+        }
+    return result
 }
+
+/** Records set in [workoutId]; see [recordsByWorkout]. */
+fun recordsSetIn(workoutId: String, allSets: List<LoggedSet>): Map<String, Set<RecordType>> =
+    recordsByWorkout(allSets)[workoutId].orEmpty()
 
 fun localDate(epochMillis: Long, timeZone: TimeZone): LocalDate =
     Instant.fromEpochMilliseconds(epochMillis).toLocalDateTime(timeZone).date

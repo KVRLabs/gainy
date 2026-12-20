@@ -135,6 +135,7 @@ fun NavigationHost(
         composable<HistoryRoute> {
             HistoryScreen(
                 history = state.history,
+                prsByWorkout = state.prsByWorkout,
                 onOpenWorkout = { navController.navigate(WorkoutDetailRoute(it.id)) },
                 onDeleteWorkout = { viewModel.deleteWorkout(it) },
             )

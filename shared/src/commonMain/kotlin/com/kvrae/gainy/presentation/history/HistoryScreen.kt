@@ -28,7 +28,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.kvrae.gainy.domain.model.RecordType
 import com.kvrae.gainy.domain.model.SetType
+import com.kvrae.gainy.presentation.common.PrBadge
 import com.kvrae.gainy.domain.model.Workout
 import com.kvrae.gainy.presentation.common.formatDate
 import com.kvrae.gainy.presentation.common.asWeight
@@ -37,6 +39,7 @@ import kotlin.math.roundToLong
 @Composable
 fun HistoryScreen(
     history: List<Workout>,
+    prsByWorkout: Map<String, Map<String, Set<RecordType>>>,
     onOpenWorkout: (Workout) -> Unit,
     onDeleteWorkout: (String) -> Unit,
 ) {
@@ -68,13 +71,13 @@ fun HistoryScreen(
         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
     ) {
         items(history, key = { it.id }) { workout ->
-            WorkoutHistoryCard(workout, onClick = { onOpenWorkout(workout) }, onDelete = { pendingDelete = workout })
+            WorkoutHistoryCard(workout, prCount = prsByWorkout[workout.id]?.values?.sumOf { it.size } ?: 0, onClick = { onOpenWorkout(workout) }, onDelete = { pendingDelete = workout })
         }
     }
 }
 
 @Composable
-private fun WorkoutHistoryCard(workout: Workout, onClick: () -> Unit, onDelete: () -> Unit) {
+private fun WorkoutHistoryCard(workout: Workout, prCount: Int, onClick: () -> Unit, onDelete: () -> Unit) {
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -88,6 +91,7 @@ private fun WorkoutHistoryCard(workout: Workout, onClick: () -> Unit, onDelete: 
                 }
                 IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "Delete workout") }
             }
+            if (prCount > 0) PrBadge(if (prCount == 1) "1 PR" else "$prCount PRs")
             if (workout.notes.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))
                 Text(workout.notes, style = MaterialTheme.typography.bodyMedium)
