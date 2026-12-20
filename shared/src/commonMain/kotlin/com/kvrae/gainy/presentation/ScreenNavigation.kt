@@ -88,8 +88,10 @@ fun NavigationHost(
             )
         }
         composable<WorkoutRoute> {
+            val pickerViewModel = viewModel { ExercisesViewModel(container.exerciseRepository) }
             WorkoutScreen(
                 state = state,
+                pickerViewModel = pickerViewModel,
                 onBack = { navController.popBackStack() },
                 onUpdateNotes = { viewModel.updateWorkoutNotes(it) },
                 onUpdateExerciseNotes = { exerciseId, note ->
@@ -98,11 +100,14 @@ fun NavigationHost(
                 onLogSet = { exerciseId, reps, weight, isWarmup ->
                     viewModel.logSet(exerciseId, reps, weight, isWarmup)
                 },
+                onDeleteSet = { viewModel.deleteSet(it) },
+                onAddExercise = { viewModel.addExercise(it.id) },
+                onRemoveExercise = { viewModel.removeExercise(it) },
                 onFinishWorkout = {
                     viewModel.finishWorkout()
                     navController.popBackStack()
                 },
-                onClear = {
+                onDiscardWorkout = {
                     viewModel.discardWorkout()
                     navController.popBackStack()
                 },

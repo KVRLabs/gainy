@@ -57,6 +57,18 @@ class WorkoutViewModel(
         }
     }
 
+    fun deleteSet(setId: String) {
+        viewModelScope.launch { workouts.deleteSet(setId) }
+    }
+
+    fun addExercise(exerciseId: String) {
+        viewModelScope.launch { workouts.addExercise(exerciseId) }
+    }
+
+    fun removeExercise(workoutExerciseId: String) {
+        viewModelScope.launch { workouts.removeExercise(workoutExerciseId) }
+    }
+
     fun finishWorkout() {
         viewModelScope.launch { workouts.finishWorkout() }
     }
