@@ -45,3 +45,15 @@ data class SetWithExercise(
     val reps: Int,
     val completedAt: Long,
 )
+
+/** A completed set from a finished workout, with what progress statistics need. */
+data class CompletedSetRow(
+    val exerciseId: String,
+    val exerciseName: String,
+    val primaryMuscles: List<String>,
+    val workoutId: String,
+    val workoutStartedAt: Long,
+    val weight: Double,
+    val reps: Int,
+    val type: String,
+)

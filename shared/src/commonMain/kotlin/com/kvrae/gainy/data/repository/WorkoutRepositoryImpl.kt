@@ -8,6 +8,7 @@ import com.kvrae.gainy.data.local.entity.WorkoutEntity
 import com.kvrae.gainy.data.local.entity.WorkoutExerciseEntity
 import com.kvrae.gainy.data.local.entity.WorkoutSetEntity
 import com.kvrae.gainy.data.local.toDomain
+import com.kvrae.gainy.domain.model.LoggedSet
 import com.kvrae.gainy.domain.model.PersonalRecord
 import com.kvrae.gainy.domain.model.SetType
 import com.kvrae.gainy.domain.model.Workout
@@ -136,6 +137,22 @@ class WorkoutRepositoryImpl(
             )
         )
     }
+
+    override fun observeLoggedSets(): Flow<List<LoggedSet>> =
+        workoutDao.observeCompletedSets().map { rows ->
+            rows.map { row ->
+                LoggedSet(
+                    exerciseId = row.exerciseId,
+                    exerciseName = row.exerciseName,
+                    primaryMuscles = row.primaryMuscles,
+                    workoutId = row.workoutId,
+                    date = row.workoutStartedAt,
+                    weight = row.weight,
+                    reps = row.reps,
+                    type = SetType.entries.firstOrNull { it.name == row.type } ?: SetType.NORMAL,
+                )
+            }
+        }
 
     override fun observeWorkout(id: String): Flow<Workout?> =
         workoutDao.observeWorkout(id).map { it?.toDomain() }

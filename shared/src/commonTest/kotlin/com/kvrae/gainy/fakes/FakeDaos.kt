@@ -122,6 +122,8 @@ class FakeWorkoutDao : WorkoutDao() {
     override suspend fun finish(id: String, endedAt: Long, durationSeconds: Long) {
         workouts[id] = workouts.getValue(id).copy(endedAt = endedAt, durationSeconds = durationSeconds)
     }
+    override fun observeCompletedSets(): Flow<List<com.kvrae.gainy.data.local.entity.CompletedSetRow>> = flowOf(emptyList())
+
     override fun observeWorkout(id: String): Flow<WorkoutWithExercises?> = flowOf(null)
 
     override suspend fun previousSets(exerciseId: String): List<WorkoutSetEntity> {
