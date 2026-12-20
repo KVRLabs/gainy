@@ -37,7 +37,13 @@ import com.kvrae.gainy.presentation.charts.ChartBar
 import com.kvrae.gainy.presentation.charts.ChartCard
 import com.kvrae.gainy.presentation.charts.ColumnChart
 import com.kvrae.gainy.presentation.charts.HorizontalBars
+import com.kvrae.gainy.domain.model.BodyMeasurement
+import com.kvrae.gainy.domain.usecase.roundTenth
+import com.kvrae.gainy.presentation.body.display
+import com.kvrae.gainy.presentation.body.format
+import com.kvrae.gainy.presentation.common.LocalWeightUnit
 import com.kvrae.gainy.presentation.common.formatDate
+import com.kvrae.gainy.presentation.common.formatNumber
 import com.kvrae.gainy.presentation.exercises.titleCase
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -47,7 +53,7 @@ import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.plus
 
 @Composable
-fun ProgressScreen(viewModel: ProgressViewModel, extraContent: @Composable () -> Unit = {}) {
+fun ProgressScreen(viewModel: ProgressViewModel, onOpenBody: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     if (state.isLoading) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -65,7 +71,7 @@ fun ProgressScreen(viewModel: ProgressViewModel, extraContent: @Composable () ->
         WorkoutCalendar(state, viewModel)
         ThisWeekByMuscle(state)
         WeeklySetsChart(state, viewModel)
-        extraContent()
+        BodyCard(state.recentBodyWeights, onOpenBody)
     }
 }
 
@@ -204,5 +210,35 @@ private fun WeeklySetsChart(state: ProgressUiState, viewModel: ProgressViewModel
         tableRows = if (bars.all { it.value == 0.0 }) emptyList() else bars.reversed().map { it.tooltipLabel to it.valueLabel },
     ) {
         ColumnChart(bars)
+    }
+}
+
+@Composable
+private fun BodyCard(recent: List<BodyMeasurement>, onOpen: () -> Unit) {
+    val unit = LocalWeightUnit.current
+    Card(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(16.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("Body", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                val latest = recent.firstOrNull()
+                if (latest == null) {
+                    Text("Track body weight, body fat and measurements.", style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    Text(
+                        "Body weight ${latest.type.format(latest.value, unit)} • ${formatDate(latest.date)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    recent.getOrNull(1)?.let { previous ->
+                        val delta = latest.type.display(latest.value, unit) - latest.type.display(previous.value, unit)
+                        val sign = if (delta > 0) "+" else if (delta < 0) "−" else "±"
+                        Text(
+                            "$sign${formatNumber(roundTenth(kotlin.math.abs(delta)))} ${unit.label} since ${formatDate(previous.date)}",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Open body measurements")
+        }
     }
 }

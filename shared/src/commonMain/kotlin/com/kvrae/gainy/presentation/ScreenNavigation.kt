@@ -27,6 +27,9 @@ import com.kvrae.gainy.presentation.history.WorkoutDetailScreen
 import com.kvrae.gainy.presentation.history.WorkoutDetailViewModel
 import com.kvrae.gainy.presentation.navigation.WorkoutDetailRoute
 import com.kvrae.gainy.presentation.navigation.HistoryRoute
+import com.kvrae.gainy.presentation.body.BodyScreen
+import com.kvrae.gainy.presentation.body.BodyViewModel
+import com.kvrae.gainy.presentation.navigation.BodyRoute
 import com.kvrae.gainy.presentation.navigation.HomeRoute
 import com.kvrae.gainy.presentation.navigation.ProgressRoute
 import com.kvrae.gainy.presentation.progress.ProgressScreen
@@ -144,8 +147,14 @@ fun NavigationHost(
             )
         }
         composable<ProgressRoute> {
-            val progressViewModel = viewModel { ProgressViewModel(container.workoutRepository) }
-            ProgressScreen(viewModel = progressViewModel)
+            val progressViewModel = viewModel {
+                ProgressViewModel(container.workoutRepository, container.bodyMeasurementRepository)
+            }
+            ProgressScreen(viewModel = progressViewModel, onOpenBody = { navController.navigate(BodyRoute) })
+        }
+        composable<BodyRoute> {
+            val bodyViewModel = viewModel { BodyViewModel(container.bodyMeasurementRepository) }
+            BodyScreen(viewModel = bodyViewModel, onBack = { navController.popBackStack() })
         }
         composable<WorkoutDetailRoute> { entry ->
             val workoutId = entry.toRoute<WorkoutDetailRoute>().workoutId

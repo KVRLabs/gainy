@@ -3,7 +3,10 @@ package com.kvrae.gainy.presentation.progress
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kvrae.gainy.core.currentTimeMillis
+import com.kvrae.gainy.domain.model.BodyMeasurement
+import com.kvrae.gainy.domain.model.MeasurementType
 import com.kvrae.gainy.domain.model.WeeklyMuscleSets
+import com.kvrae.gainy.domain.repository.BodyMeasurementRepository
 import com.kvrae.gainy.domain.repository.WorkoutRepository
 import com.kvrae.gainy.domain.usecase.localDate
 import com.kvrae.gainy.domain.usecase.weekStart
@@ -32,9 +35,14 @@ data class ProgressUiState(
     /** Muscles ordered by sets in the shown weeks, most first. */
     val muscles: List<String> = emptyList(),
     val selectedMuscle: String? = null,
+    /** Latest two body-weight entries (newest first), for the Body card. */
+    val recentBodyWeights: List<BodyMeasurement> = emptyList(),
 )
 
-class ProgressViewModel(workouts: WorkoutRepository) : ViewModel() {
+class ProgressViewModel(
+    workouts: WorkoutRepository,
+    body: BodyMeasurementRepository,
+) : ViewModel() {
     private val timeZone = TimeZone.currentSystemDefault()
     private val today = localDate(currentTimeMillis(), timeZone)
     private val month = MutableStateFlow(LocalDate(today.year, today.month, 1))
@@ -45,7 +53,8 @@ class ProgressViewModel(workouts: WorkoutRepository) : ViewModel() {
         workouts.observeLoggedSets(),
         month,
         selectedMuscle,
-    ) { history, sets, currentMonth, muscle ->
+        body.observeMeasurements(),
+    ) { history, sets, currentMonth, muscle, measurements ->
         val dates = history.map { it.startedAt }
         val weeks = weeklyMuscleSets(sets, weeks = WEEKS, today = today, timeZone = timeZone)
         val muscles = weeks.flatMap { it.setsByMuscle.entries }
@@ -64,6 +73,7 @@ class ProgressViewModel(workouts: WorkoutRepository) : ViewModel() {
             weeks = weeks,
             muscles = muscles,
             selectedMuscle = muscle?.takeIf { it in muscles },
+            recentBodyWeights = measurements.filter { it.type == MeasurementType.BODY_WEIGHT }.takeLast(2).reversed(),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProgressUiState())
 
