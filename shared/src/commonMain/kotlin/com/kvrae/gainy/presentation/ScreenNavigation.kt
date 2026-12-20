@@ -19,6 +19,8 @@ import com.kvrae.gainy.presentation.chat.ChatScreen
 import com.kvrae.gainy.presentation.chat.ChatViewModel
 import com.kvrae.gainy.presentation.dashboard.DashboardScreen
 import com.kvrae.gainy.presentation.navigation.ChatRoute
+import com.kvrae.gainy.presentation.history.HistoryScreen
+import com.kvrae.gainy.presentation.navigation.HistoryRoute
 import com.kvrae.gainy.presentation.navigation.HomeRoute
 import com.kvrae.gainy.presentation.navigation.RoutineEditorRoute
 import com.kvrae.gainy.presentation.navigation.RoutinesRoute
@@ -104,6 +106,12 @@ fun NavigationHost(
                     viewModel.discardWorkout()
                     navController.popBackStack()
                 },
+            )
+        }
+        composable<HistoryRoute> {
+            HistoryScreen(
+                history = state.history,
+                onDeleteWorkout = { viewModel.deleteWorkout(it) },
             )
         }
         composable<ExercisesRoute> {

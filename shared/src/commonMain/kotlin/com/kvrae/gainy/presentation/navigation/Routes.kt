@@ -3,6 +3,7 @@ package com.kvrae.gainy.presentation.navigation
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.ui.graphics.vector.ImageVector
 import kotlinx.serialization.Serializable
@@ -12,6 +13,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object WorkoutRoute
 @Serializable data object ChatRoute
 @Serializable data object ExercisesRoute
+@Serializable data object HistoryRoute
 @Serializable data class RoutineEditorRoute(val routineId: String? = null)
 @Serializable data class ExerciseDetailRoute(val exerciseId: String)
 
@@ -23,5 +25,6 @@ enum class TopLevelDestination(
 ) {
     HOME(HomeRoute, "Home", Icons.Filled.Home),
     ROUTINES(RoutinesRoute, "Routines", Icons.AutoMirrored.Filled.ListAlt),
+    HISTORY(HistoryRoute, "History", Icons.Filled.History),
     EXERCISES(ExercisesRoute, "Exercises", Icons.Filled.FitnessCenter),
 }

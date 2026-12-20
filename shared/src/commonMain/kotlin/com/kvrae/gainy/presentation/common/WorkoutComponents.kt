@@ -72,3 +72,7 @@ fun formatDate(timestamp: Long): String {
         .date
     return "${shortMonthNames[date.month.ordinal]} ${date.day}"
 }
+
+/** Formats a weight without a trailing ".0" (80.0 -> "80", 82.5 -> "82.5"). */
+fun formatWeight(weight: Double): String =
+    if (weight % 1.0 == 0.0) weight.toLong().toString() else weight.toString()

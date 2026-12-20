@@ -64,4 +64,8 @@ class WorkoutViewModel(
     fun discardWorkout() {
         viewModelScope.launch { workouts.discardWorkout() }
     }
+
+    fun deleteWorkout(workoutId: String) {
+        viewModelScope.launch { workouts.deleteWorkout(workoutId) }
+    }
 }
