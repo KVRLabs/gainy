@@ -1,5 +1,6 @@
 package com.kvrae.gainy.di
 
+import com.kvrae.gainy.data.legacy.LegacyDataImporter
 import com.kvrae.gainy.data.local.AppDatabase
 import com.kvrae.gainy.data.remote.GeminiApi
 import com.kvrae.gainy.data.repository.AiRepositoryImpl
@@ -35,15 +36,23 @@ class AppContainer(
 
     private val _isReady = MutableStateFlow(false)
 
-    /** True once the exercise library is seeded. */
+    /** True once the exercise library is seeded and legacy data imported. */
     val isReady: StateFlow<Boolean> = _isReady.asStateFlow()
+
+    private val legacyImporter = LegacyDataImporter(
+        store = store,
+        exercises = exerciseRepository,
+        routineDao = database.routineDao(),
+        workoutDao = database.workoutDao(),
+    )
 
     init {
         CoroutineScope(SupervisorJob()).launch {
             try {
                 exerciseRepository.ensureSeeded()
+                legacyImporter.importIfNeeded()
             } catch (e: Exception) {
-                // Don't block the app; the next launch retries.
+                // Don't block the app; the next launch retries both steps.
                 println("Gainy: startup data initialization failed: $e")
             } finally {
                 _isReady.value = true
