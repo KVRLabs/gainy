@@ -96,6 +96,7 @@ fun NavigationHost(
             WorkoutScreen(
                 state = state,
                 pickerViewModel = pickerViewModel,
+                restTimer = container.restTimer,
                 onBack = { navController.popBackStack() },
                 onUpdateNotes = { viewModel.updateWorkoutNotes(it) },
                 onUpdateExerciseNotes = { exerciseId, note ->

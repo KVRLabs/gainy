@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.kvrae.gainy.core.currentTimeMillis
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kvrae.gainy.data.timer.RestTimer
 import com.kvrae.gainy.domain.model.Exercise
 import com.kvrae.gainy.domain.model.SetType
 import com.kvrae.gainy.domain.model.WorkoutExercise
@@ -29,6 +31,7 @@ import kotlinx.coroutines.delay
 fun WorkoutScreen(
     state: WorkoutUiState,
     pickerViewModel: ExercisesViewModel,
+    restTimer: RestTimer,
     onBack: () -> Unit,
     onUpdateNotes: (String) -> Unit,
     onUpdateExerciseNotes: (String, String) -> Unit,
@@ -43,21 +46,9 @@ fun WorkoutScreen(
     onDiscardWorkout: () -> Unit,
 ) {
     val activeWorkout = state.activeWorkout
-    var restSeconds by remember { mutableIntStateOf(60) }
-    var isRestRunning by remember { mutableStateOf(false) }
+    val restState by restTimer.state.collectAsStateWithLifecycle()
     var showPicker by remember { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
-
-    LaunchedEffect(isRestRunning) {
-        while (isRestRunning) {
-            delay(1000L)
-            restSeconds -= 1
-            if (restSeconds <= 0) {
-                isRestRunning = false
-                restSeconds = 60
-            }
-        }
-    }
 
     if (activeWorkout == null) {
         EmptyWorkoutState(onBack)
@@ -107,10 +98,11 @@ fun WorkoutScreen(
                     title = activeWorkout.title,
                     progress = "${allSets.count { it.isCompleted }}/${allSets.size} sets done",
                     elapsedSeconds = elapsedSeconds,
-                    restSeconds = restSeconds,
-                    isRestRunning = isRestRunning,
-                    onToggleRest = { isRestRunning = !isRestRunning },
-                    onResetRest = { isRestRunning = false; restSeconds = 60 }
+                    onStartRest = {
+                        val last = activeWorkout.exercises.lastOrNull { e -> e.sets.any { it.isCompleted } }
+                            ?: activeWorkout.exercises.firstOrNull()
+                        restTimer.start(last?.restSeconds ?: 90, last?.exercise?.name ?: "Rest")
+                    }
                 )
             }
             item {
@@ -147,6 +139,11 @@ fun WorkoutScreen(
             }
         }
 
+        restState?.let {
+            Spacer(Modifier.height(8.dp))
+            RestTimerBar(state = it, timer = restTimer)
+        }
+
         Spacer(Modifier.height(12.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -176,10 +173,7 @@ private fun WorkoutSessionHeader(
     title: String,
     progress: String,
     elapsedSeconds: Int,
-    restSeconds: Int,
-    isRestRunning: Boolean,
-    onToggleRest: () -> Unit,
-    onResetRest: () -> Unit
+    onStartRest: () -> Unit
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
@@ -187,10 +181,10 @@ private fun WorkoutSessionHeader(
             Spacer(Modifier.height(8.dp))
             Text("Workout timer: ${formatDuration(elapsedSeconds)} • $progress")
             Spacer(Modifier.height(8.dp))
-            Text("Rest timer: ${formatDuration(restSeconds)}")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onToggleRest) { Text(if (isRestRunning) "Pause rest" else "Start rest") }
-                OutlinedButton(onClick = onResetRest) { Text("Reset rest") }
+            OutlinedButton(onClick = onStartRest) {
+                Icon(Icons.Default.Timer, contentDescription = null)
+                Spacer(Modifier.width(4.dp))
+                Text("Start rest timer")
             }
         }
     }

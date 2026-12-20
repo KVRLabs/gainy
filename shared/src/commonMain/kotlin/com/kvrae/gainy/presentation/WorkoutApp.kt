@@ -39,7 +39,7 @@ fun App(container: AppContainer) {
             return@GainyTheme
         }
         val workoutViewModel = viewModel {
-            WorkoutViewModel(container.workoutRepository, container.routineRepository)
+            WorkoutViewModel(container.workoutRepository, container.routineRepository, container.restTimer)
         }
         val chatViewModel = viewModel { ChatViewModel(container.aiRepository) }
         val settings by container.settingsRepository.settings.collectAsStateWithLifecycle()
