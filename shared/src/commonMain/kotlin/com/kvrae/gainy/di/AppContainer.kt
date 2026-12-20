@@ -32,9 +32,12 @@ class AppContainer(
 ) {
     val exerciseRepository: ExerciseRepository = ExerciseRepositoryImpl(database.exerciseDao())
     val routineRepository: RoutineRepository = RoutineRepositoryImpl(database.routineDao())
-    val workoutRepository: WorkoutRepository =
-        WorkoutRepositoryImpl(database.workoutDao(), database.routineDao())
     val settingsRepository: SettingsRepository = SettingsRepositoryImpl(store)
+    val workoutRepository: WorkoutRepository = WorkoutRepositoryImpl(
+        workoutDao = database.workoutDao(),
+        routineDao = database.routineDao(),
+        defaultRestSeconds = { settingsRepository.settings.value.defaultRestSeconds },
+    )
     val aiRepository: AiRepository by lazy { AiRepositoryImpl(GeminiApi(apiKey = geminiApiKey)) }
 
     private val _isReady = MutableStateFlow(false)

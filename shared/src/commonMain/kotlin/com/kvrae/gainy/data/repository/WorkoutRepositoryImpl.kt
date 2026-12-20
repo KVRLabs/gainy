@@ -11,6 +11,7 @@ import com.kvrae.gainy.data.local.toDomain
 import com.kvrae.gainy.domain.model.PersonalRecord
 import com.kvrae.gainy.domain.model.SetType
 import com.kvrae.gainy.domain.model.Workout
+import com.kvrae.gainy.domain.model.WorkoutSet
 import com.kvrae.gainy.domain.repository.WorkoutRepository
 import com.kvrae.gainy.domain.usecase.estimateOneRepMax
 import kotlinx.coroutines.flow.Flow
@@ -21,13 +22,27 @@ import kotlinx.coroutines.sync.withLock
 class WorkoutRepositoryImpl(
     private val workoutDao: WorkoutDao,
     private val routineDao: RoutineDao,
+    private val defaultRestSeconds: () -> Int = { 90 },
 ) : WorkoutRepository {
 
     /** Serializes writes so two quick taps can't create two active workouts. */
     private val mutex = Mutex()
 
     override fun observeActiveWorkout(): Flow<Workout?> =
-        workoutDao.observeActive().map { it?.toDomain() }
+        workoutDao.observeActive().map { active ->
+            val workout = active?.toDomain() ?: return@map null
+            // Cache per exercise: the same exercise can appear twice in a workout.
+            val previousByExercise = mutableMapOf<String, List<WorkoutSet>>()
+            workout.copy(
+                exercises = workout.exercises.map { entry ->
+                    entry.copy(
+                        previousSets = previousByExercise.getOrPut(entry.exercise.id) {
+                            workoutDao.previousSets(entry.exercise.id).map { it.toDomain() }
+                        }
+                    )
+                }
+            )
+        }
 
     override fun observeHistory(): Flow<List<Workout>> =
         workoutDao.observeHistory().map { list -> list.map { it.toDomain() } }
@@ -68,36 +83,89 @@ class WorkoutRepositoryImpl(
             durationSeconds = 0,
             notes = "",
         )
-        val exercises = routine?.exercises
-            ?.sortedBy { it.routineExercise.position }
-            ?.mapIndexed { index, item ->
-                WorkoutExerciseEntity(
-                    id = randomId(),
-                    workoutId = workout.id,
-                    exerciseId = item.exercise.id,
-                    position = index,
-                    notes = item.routineExercise.notes,
-                )
-            }
-            .orEmpty()
-        workoutDao.insertFull(workout, exercises, emptyList())
+        val exercises = mutableListOf<WorkoutExerciseEntity>()
+        val sets = mutableListOf<WorkoutSetEntity>()
+        routine?.exercises?.sortedBy { it.routineExercise.position }?.forEachIndexed { index, item ->
+            val target = item.routineExercise
+            val entry = WorkoutExerciseEntity(
+                id = randomId(),
+                workoutId = workout.id,
+                exerciseId = item.exercise.id,
+                position = index,
+                notes = target.notes,
+                restSeconds = target.restSeconds,
+                supersetGroup = target.supersetGroup,
+            )
+            exercises += entry
+            val previous = workoutDao.previousSets(item.exercise.id).filter { it.type != SetType.WARMUP.name }
+            sets += plannedSets(
+                workoutExerciseId = entry.id,
+                count = target.targetSets,
+                targetReps = target.targetReps,
+                targetWeight = target.targetWeight,
+                previous = previous,
+            )
+        }
+        workoutDao.insertFull(workout, exercises, sets)
         workout.id
     }
 
     override suspend fun addExercise(exerciseId: String) = mutex.withLock {
         val workoutId = workoutDao.getActive()?.id ?: return@withLock
-        workoutDao.insertWorkoutExercises(
+        val entry = WorkoutExerciseEntity(
+            id = randomId(),
+            workoutId = workoutId,
+            exerciseId = exerciseId,
+            position = workoutDao.nextExercisePosition(workoutId),
+            notes = "",
+            restSeconds = defaultRestSeconds(),
+        )
+        // Mirror last session's set count (at least one set) so the user can just check sets off.
+        val previous = workoutDao.previousSets(exerciseId)
+        workoutDao.insertWorkoutExercises(listOf(entry))
+        workoutDao.insertSets(
+            plannedSets(
+                workoutExerciseId = entry.id,
+                count = previous.size.coerceAtLeast(1),
+                targetReps = null,
+                targetWeight = null,
+                previous = previous,
+                keepTypes = true,
+            )
+        )
+    }
+
+    override suspend fun addSet(workoutExerciseId: String) = mutex.withLock {
+        val last = workoutDao.setsFor(workoutExerciseId).lastOrNull()
+        workoutDao.insertSets(
             listOf(
-                WorkoutExerciseEntity(
+                WorkoutSetEntity(
                     id = randomId(),
-                    workoutId = workoutId,
-                    exerciseId = exerciseId,
-                    position = workoutDao.nextExercisePosition(workoutId),
-                    notes = "",
+                    workoutExerciseId = workoutExerciseId,
+                    position = workoutDao.nextSetPosition(workoutExerciseId),
+                    reps = last?.reps ?: DEFAULT_REPS,
+                    weight = last?.weight ?: 0.0,
+                    type = SetType.NORMAL.name,
+                    rir = null,
+                    completedAt = 0,
+                    isCompleted = false,
                 )
             )
         )
     }
+
+    override suspend fun updateSet(setId: String, reps: Int, weightKg: Double) =
+        workoutDao.updateSetValues(setId, reps.coerceAtLeast(0), weightKg.coerceAtLeast(0.0))
+
+    override suspend fun setSetType(setId: String, type: SetType) = workoutDao.updateSetType(setId, type.name)
+
+    override suspend fun setSetRpe(setId: String, rpe: Double?) = workoutDao.updateSetRpe(setId, rpe)
+
+    override suspend fun setSetCompleted(setId: String, completed: Boolean) =
+        workoutDao.updateSetCompleted(setId, completed, if (completed) currentTimeMillis() else 0L)
+
+    override suspend fun setRestSeconds(workoutExerciseId: String, seconds: Int) =
+        workoutDao.updateRestSeconds(workoutExerciseId, seconds)
 
     override suspend fun removeExercise(workoutExerciseId: String) =
         workoutDao.deleteWorkoutExercise(workoutExerciseId)
@@ -143,4 +211,34 @@ class WorkoutRepositoryImpl(
     }
 
     override suspend fun deleteWorkout(id: String) = workoutDao.deleteWorkout(id)
+
+    private companion object {
+        const val DEFAULT_REPS = 10
+    }
+}
+
+/**
+ * Builds [count] unchecked sets. Each takes the routine target when set, otherwise the
+ * matching set from last session, otherwise sensible defaults.
+ */
+internal fun plannedSets(
+    workoutExerciseId: String,
+    count: Int,
+    targetReps: Int?,
+    targetWeight: Double?,
+    previous: List<WorkoutSetEntity>,
+    keepTypes: Boolean = false,
+): List<WorkoutSetEntity> = (0 until count).map { index ->
+    val source = previous.getOrNull(index) ?: previous.lastOrNull()
+    WorkoutSetEntity(
+        id = randomId(),
+        workoutExerciseId = workoutExerciseId,
+        position = index,
+        reps = targetReps ?: source?.reps ?: 10,
+        weight = targetWeight ?: source?.weight ?: 0.0,
+        type = if (keepTypes && source != null && index < previous.size) source.type else SetType.NORMAL.name,
+        rir = null,
+        completedAt = 0,
+        isCompleted = false,
+    )
 }

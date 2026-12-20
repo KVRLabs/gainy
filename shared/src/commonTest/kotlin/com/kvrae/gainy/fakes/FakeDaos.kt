@@ -37,6 +37,20 @@ class FakeExerciseRepository : ExerciseRepository {
             ?: exercise(id = "custom:${exercises.size}", name = name.trim(), isCustom = true).also { exercises += it }
 }
 
+fun exerciseEntity(id: String, name: String = id) = com.kvrae.gainy.data.local.entity.ExerciseEntity(
+    id = id,
+    name = name,
+    category = "strength",
+    equipment = null,
+    level = null,
+    mechanic = null,
+    force = null,
+    primaryMuscles = emptyList(),
+    secondaryMuscles = emptyList(),
+    instructions = emptyList(),
+    isCustom = false,
+)
+
 fun exercise(id: String, name: String, muscles: List<String> = emptyList(), isCustom: Boolean = false) = Exercise(
     id = id,
     name = name,
@@ -54,9 +68,11 @@ fun exercise(id: String, name: String, muscles: List<String> = emptyList(), isCu
 class FakeRoutineDao : RoutineDao() {
     val routines = mutableMapOf<String, RoutineEntity>()
     val routineExercises = mutableListOf<RoutineExerciseEntity>()
+    /** Full routines returned by [getById]; tests populate this directly. */
+    val stored = mutableMapOf<String, RoutineWithExercises>()
 
-    override fun observeAll(): Flow<List<RoutineWithExercises>> = flowOf(emptyList())
-    override suspend fun getById(id: String): RoutineWithExercises? = null
+    override fun observeAll(): Flow<List<RoutineWithExercises>> = flowOf(stored.values.toList())
+    override suspend fun getById(id: String): RoutineWithExercises? = stored[id]
     override suspend fun upsert(routine: RoutineEntity) {
         routines[routine.id] = routine
     }

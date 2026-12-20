@@ -18,6 +18,16 @@ interface WorkoutRepository {
     suspend fun updateNotes(notes: String)
     suspend fun updateExerciseNotes(workoutExerciseId: String, notes: String)
     suspend fun logSet(workoutExerciseId: String, reps: Int, weight: Double, type: SetType)
+
+    /** Adds a planned set copying the last set's values. */
+    suspend fun addSet(workoutExerciseId: String)
+
+    /** Updates a set's reps and weight (kilograms). */
+    suspend fun updateSet(setId: String, reps: Int, weightKg: Double)
+    suspend fun setSetType(setId: String, type: SetType)
+    suspend fun setSetRpe(setId: String, rpe: Double?)
+    suspend fun setSetCompleted(setId: String, completed: Boolean)
+    suspend fun setRestSeconds(workoutExerciseId: String, seconds: Int)
     suspend fun deleteSet(setId: String)
     suspend fun finishWorkout()
     suspend fun discardWorkout()
