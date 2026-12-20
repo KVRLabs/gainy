@@ -28,6 +28,9 @@ import com.kvrae.gainy.presentation.history.WorkoutDetailViewModel
 import com.kvrae.gainy.presentation.navigation.WorkoutDetailRoute
 import com.kvrae.gainy.presentation.navigation.HistoryRoute
 import com.kvrae.gainy.presentation.navigation.HomeRoute
+import com.kvrae.gainy.presentation.navigation.ProgressRoute
+import com.kvrae.gainy.presentation.progress.ProgressScreen
+import com.kvrae.gainy.presentation.progress.ProgressViewModel
 import com.kvrae.gainy.presentation.navigation.RoutineEditorRoute
 import com.kvrae.gainy.presentation.navigation.RoutinesRoute
 import com.kvrae.gainy.presentation.navigation.SettingsRoute
@@ -139,6 +142,10 @@ fun NavigationHost(
                 onOpenWorkout = { navController.navigate(WorkoutDetailRoute(it.id)) },
                 onDeleteWorkout = { viewModel.deleteWorkout(it) },
             )
+        }
+        composable<ProgressRoute> {
+            val progressViewModel = viewModel { ProgressViewModel(container.workoutRepository) }
+            ProgressScreen(viewModel = progressViewModel)
         }
         composable<WorkoutDetailRoute> { entry ->
             val workoutId = entry.toRoute<WorkoutDetailRoute>().workoutId

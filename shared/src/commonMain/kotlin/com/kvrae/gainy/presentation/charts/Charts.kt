@@ -3,11 +3,13 @@ package com.kvrae.gainy.presentation.charts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -334,4 +336,50 @@ private fun DrawScope.drawTooltip(
     val y = (anchor.y - boxSize.height - 10.dp.toPx()).coerceAtLeast(0f)
     drawRoundRect(background, topLeft = Offset(x, y), size = boxSize, cornerRadius = CornerRadius(6.dp.toPx()))
     drawText(layout, topLeft = Offset(x + padding, y + padding))
+}
+
+/**
+ * Ranked horizontal bars for categories (e.g. sets per muscle): label, a bar no thicker than 24dp
+ * with a rounded end, and the value at the tip. Text stays in text colors; only the bar is colored.
+ */
+@Composable
+fun HorizontalBars(bars: List<ChartBar>, modifier: Modifier = Modifier) {
+    if (bars.isEmpty()) return
+    val color = MaterialTheme.colorScheme.primary
+    val max = bars.maxOf { it.value }.coerceAtLeast(1.0)
+    Column(modifier.fillMaxWidth().padding(top = 8.dp)) {
+        bars.forEach { bar ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(vertical = 3.dp).semantics { contentDescription = "${bar.label}: ${bar.valueLabel}" },
+            ) {
+                Text(bar.label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.35f))
+                BoxWithConstraints(Modifier.weight(0.65f)) {
+                    // The longest bar takes 75% of the space so its value label always fits after it.
+                    val barWidth = maxWidth * 0.75f * (bar.value / max).toFloat().coerceIn(0.02f, 1f)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Canvas(Modifier.width(barWidth).height(16.dp)) {
+                            val corner = ChartDefaults.BarCorner.toPx()
+                            val path = Path().apply {
+                                addRoundRect(
+                                    RoundRect(
+                                        left = 0f, top = 0f, right = size.width, bottom = size.height,
+                                        topRightCornerRadius = CornerRadius(corner),
+                                        bottomRightCornerRadius = CornerRadius(corner),
+                                    )
+                                )
+                            }
+                            drawPath(path, color)
+                        }
+                        Text(
+                            bar.valueLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            modifier = Modifier.padding(start = 6.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
