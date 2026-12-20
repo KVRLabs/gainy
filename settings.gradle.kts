@@ -22,6 +22,9 @@ dependencyResolutionManagement {
     }
 }
 
+enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
+
 rootProject.name = "gainy"
-include(":app")
+include(":shared")
+include(":androidApp")
  
