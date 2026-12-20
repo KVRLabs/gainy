@@ -44,6 +44,7 @@ fun NavigationHost(
     viewModel: WorkoutViewModel,
     chatViewModel: ChatViewModel,
     container: AppContainer,
+    platformSettings: @Composable () -> Unit = {},
 ) {
     val openWorkout = { navController.navigate(WorkoutRoute) { launchSingleTop = true } }
 
@@ -151,6 +152,7 @@ fun NavigationHost(
             SettingsScreen(
                 repository = container.settingsRepository,
                 onBack = { navController.popBackStack() },
+                extraContent = platformSettings,
             )
         }
         composable<ChatRoute> {
