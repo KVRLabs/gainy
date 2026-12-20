@@ -33,7 +33,19 @@ fun RoutineWithExercises.toDomain() = Routine(
     createdAt = routine.createdAt,
     exercises = exercises
         .sortedBy { it.routineExercise.position }
-        .map { RoutineExercise(it.routineExercise.id, it.exercise.toDomain(), it.routineExercise.notes) },
+        .map {
+            val entry = it.routineExercise
+            RoutineExercise(
+                id = entry.id,
+                exercise = it.exercise.toDomain(),
+                notes = entry.notes,
+                targetSets = entry.targetSets,
+                targetReps = entry.targetReps,
+                targetWeight = entry.targetWeight,
+                restSeconds = entry.restSeconds,
+                supersetGroup = entry.supersetGroup,
+            )
+        },
 )
 
 fun WorkoutWithExercises.toDomain() = Workout(
@@ -52,6 +64,8 @@ fun WorkoutWithExercises.toDomain() = Workout(
                 exercise = details.exercise.toDomain(),
                 notes = details.workoutExercise.notes,
                 sets = details.sets.sortedBy { it.position }.map { it.toDomain() },
+                restSeconds = details.workoutExercise.restSeconds,
+                supersetGroup = details.workoutExercise.supersetGroup,
             )
         },
 )
@@ -63,4 +77,6 @@ fun WorkoutSetEntity.toDomain() = WorkoutSet(
     type = SetType.entries.firstOrNull { it.name == type } ?: SetType.NORMAL,
     rir = rir,
     completedAt = completedAt,
+    isCompleted = isCompleted,
+    rpe = rpe,
 )

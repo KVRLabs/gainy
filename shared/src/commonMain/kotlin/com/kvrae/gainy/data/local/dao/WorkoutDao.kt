@@ -31,7 +31,7 @@ abstract class WorkoutDao {
         FROM workout_sets s
         JOIN workout_exercises we ON we.id = s.workoutExerciseId
         JOIN exercises e ON e.id = we.exerciseId
-        WHERE s.type != 'WARMUP' AND s.reps > 0 AND s.weight > 0
+        WHERE s.isCompleted = 1 AND s.type != 'WARMUP' AND s.reps > 0 AND s.weight > 0
         """
     )
     abstract fun observeWorkingSets(): Flow<List<SetWithExercise>>
@@ -59,6 +59,67 @@ abstract class WorkoutDao {
 
     @Query("UPDATE workouts SET endedAt = :endedAt, durationSeconds = :durationSeconds WHERE id = :id")
     abstract suspend fun finish(id: String, endedAt: Long, durationSeconds: Long)
+
+    @Transaction
+    @Query("SELECT * FROM workouts WHERE id = :id")
+    abstract fun observeWorkout(id: String): Flow<WorkoutWithExercises?>
+
+    /** Completed sets of [exerciseId] from the most recent finished workout that included it. */
+    @Query(
+        """
+        SELECT s.* FROM workout_sets s
+        JOIN workout_exercises we ON we.id = s.workoutExerciseId
+        WHERE s.isCompleted = 1 AND we.workoutId = (
+            SELECT w.id FROM workouts w
+            JOIN workout_exercises we2 ON we2.workoutId = w.id
+            WHERE we2.exerciseId = :exerciseId AND w.endedAt IS NOT NULL
+            ORDER BY w.startedAt DESC LIMIT 1
+        ) AND we.exerciseId = :exerciseId
+        ORDER BY we.position, s.position
+        """
+    )
+    abstract suspend fun previousSets(exerciseId: String): List<WorkoutSetEntity>
+
+    @Query("SELECT * FROM workout_sets WHERE id = :id")
+    abstract suspend fun getSet(id: String): WorkoutSetEntity?
+
+    @Query("SELECT * FROM workout_sets WHERE workoutExerciseId = :workoutExerciseId ORDER BY position")
+    abstract suspend fun setsFor(workoutExerciseId: String): List<WorkoutSetEntity>
+
+    @Query("SELECT * FROM workout_exercises WHERE id = :id")
+    abstract suspend fun getWorkoutExercise(id: String): WorkoutExerciseEntity?
+
+    @Query("SELECT * FROM workout_exercises WHERE workoutId = :workoutId ORDER BY position")
+    abstract suspend fun exercisesFor(workoutId: String): List<WorkoutExerciseEntity>
+
+    @Query("UPDATE workout_sets SET reps = :reps, weight = :weight WHERE id = :id")
+    abstract suspend fun updateSetValues(id: String, reps: Int, weight: Double)
+
+    @Query("UPDATE workout_sets SET type = :type WHERE id = :id")
+    abstract suspend fun updateSetType(id: String, type: String)
+
+    @Query("UPDATE workout_sets SET rpe = :rpe WHERE id = :id")
+    abstract suspend fun updateSetRpe(id: String, rpe: Double?)
+
+    @Query("UPDATE workout_sets SET isCompleted = :completed, completedAt = :completedAt WHERE id = :id")
+    abstract suspend fun updateSetCompleted(id: String, completed: Boolean, completedAt: Long)
+
+    @Query("UPDATE workout_exercises SET supersetGroup = :group WHERE id = :id")
+    abstract suspend fun updateSupersetGroup(id: String, group: Int?)
+
+    @Query("UPDATE workout_exercises SET restSeconds = :restSeconds WHERE id = :id")
+    abstract suspend fun updateRestSeconds(id: String, restSeconds: Int)
+
+    @Query("UPDATE workouts SET title = :title WHERE id = :id")
+    abstract suspend fun updateTitle(id: String, title: String)
+
+    @Query(
+        """
+        DELETE FROM workout_sets WHERE isCompleted = 0
+        AND workoutExerciseId IN (SELECT id FROM workout_exercises WHERE workoutId = :workoutId)
+        """
+    )
+    abstract suspend fun deleteIncompleteSets(workoutId: String)
 
     @Query("DELETE FROM workout_sets WHERE id = :id")
     abstract suspend fun deleteSet(id: String)

@@ -26,6 +26,12 @@ data class RoutineExercise(
     val id: String,
     val exercise: Exercise,
     val notes: String,
+    val targetSets: Int = 3,
+    val targetReps: Int? = null,
+    /** Kilograms. */
+    val targetWeight: Double? = null,
+    val restSeconds: Int = 90,
+    val supersetGroup: Int? = null,
 )
 
 data class Workout(
@@ -47,15 +53,22 @@ data class WorkoutExercise(
     val exercise: Exercise,
     val notes: String,
     val sets: List<WorkoutSet>,
+    val restSeconds: Int = 90,
+    val supersetGroup: Int? = null,
+    /** Completed sets from the last finished workout with this exercise (active workout only). */
+    val previousSets: List<WorkoutSet> = emptyList(),
 )
 
 data class WorkoutSet(
     val id: String,
     val reps: Int,
+    /** Kilograms. */
     val weight: Double,
     val type: SetType,
     val rir: Int?,
     val completedAt: Long,
+    val isCompleted: Boolean = true,
+    val rpe: Double? = null,
 )
 
 enum class SetType { WARMUP, NORMAL, DROP, FAILURE }

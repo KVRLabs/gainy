@@ -1,5 +1,6 @@
 package com.kvrae.gainy.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -52,6 +53,13 @@ data class RoutineExerciseEntity(
     val exerciseId: String,
     val position: Int,
     val notes: String,
+    @ColumnInfo(defaultValue = "3") val targetSets: Int = 3,
+    val targetReps: Int? = null,
+    /** Always stored in kilograms. */
+    val targetWeight: Double? = null,
+    @ColumnInfo(defaultValue = "90") val restSeconds: Int = 90,
+    /** Exercises sharing a non-null group are performed as a superset. */
+    val supersetGroup: Int? = null,
 )
 
 /** A workout is "active" while [endedAt] is null; at most one is active at a time. */
@@ -100,6 +108,8 @@ data class WorkoutExerciseEntity(
     val exerciseId: String,
     val position: Int,
     val notes: String,
+    @ColumnInfo(defaultValue = "90") val restSeconds: Int = 90,
+    val supersetGroup: Int? = null,
 )
 
 @Entity(
@@ -119,9 +129,14 @@ data class WorkoutSetEntity(
     val workoutExerciseId: String,
     val position: Int,
     val reps: Int,
+    /** Always stored in kilograms. */
     val weight: Double,
     /** Name of [com.kvrae.gainy.domain.model.SetType]. */
     val type: String,
     val rir: Int?,
+    /** When the set was checked off; 0 while it is only planned. */
     val completedAt: Long,
+    /** Planned sets (pre-filled when a workout starts) are not completed until checked off. */
+    @ColumnInfo(defaultValue = "1") val isCompleted: Boolean = true,
+    val rpe: Double? = null,
 )

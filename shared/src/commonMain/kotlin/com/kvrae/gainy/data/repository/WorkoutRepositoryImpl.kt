@@ -132,6 +132,7 @@ class WorkoutRepositoryImpl(
 
     override suspend fun finishWorkout() = mutex.withLock {
         val active = workoutDao.getActive() ?: return@withLock
+        workoutDao.deleteIncompleteSets(active.id)
         val now = currentTimeMillis()
         workoutDao.finish(active.id, endedAt = now, durationSeconds = (now - active.startedAt) / 1000)
     }

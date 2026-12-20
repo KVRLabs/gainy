@@ -1,5 +1,6 @@
 package com.kvrae.gainy.data.local
 
+import androidx.room.AutoMigration
 import androidx.room.ConstructedBy
 import androidx.room.Database
 import androidx.room.RoomDatabase
@@ -27,8 +28,12 @@ import kotlinx.coroutines.IO
         WorkoutExerciseEntity::class,
         WorkoutSetEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
+    autoMigrations = [
+        // v2: routine targets, rest times, supersets, planned (uncompleted) sets and RPE.
+        AutoMigration(from = 1, to = 2),
+    ],
 )
 @TypeConverters(Converters::class)
 @ConstructedBy(AppDatabaseConstructor::class)
