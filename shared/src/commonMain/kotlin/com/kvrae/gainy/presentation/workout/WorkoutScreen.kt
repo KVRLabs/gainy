@@ -208,6 +208,12 @@ private fun ExerciseSessionCard(
     var menuOpen by remember { mutableStateOf(false) }
     var restMenuOpen by remember { mutableStateOf(false) }
     var showNotes by remember(entry.id) { mutableStateOf(entry.notes.isNotBlank()) }
+    var showPlates by remember { mutableStateOf(false) }
+
+    if (showPlates) {
+        val nextSet = entry.sets.firstOrNull { !it.isCompleted } ?: entry.sets.lastOrNull()
+        PlateCalculatorDialog(initialKg = nextSet?.weight ?: 0.0, onDismiss = { showPlates = false })
+    }
 
     if (confirmRemove) {
         AlertDialog(
@@ -250,6 +256,10 @@ private fun ExerciseSessionCard(
                         Icon(Icons.Default.MoreVert, contentDescription = "Exercise options")
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Plate calculator") },
+                            onClick = { showPlates = true; menuOpen = false }
+                        )
                         DropdownMenuItem(
                             text = { Text(if (showNotes) "Hide notes" else "Add notes") },
                             onClick = { showNotes = !showNotes; menuOpen = false }
