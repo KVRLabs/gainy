@@ -1,8 +1,9 @@
 # Gainy
 
 ![Android](https://img.shields.io/badge/Platform-Android-brightgreen.svg)
-![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-blue.svg)
-![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack_Compose-4285F4.svg)
+![iOS](https://img.shields.io/badge/Platform-iOS-lightgrey.svg)
+![Kotlin](https://img.shields.io/badge/Kotlin_Multiplatform-2.3.0-blue.svg)
+![Compose Multiplatform](https://img.shields.io/badge/UI-Compose_Multiplatform-4285F4.svg)
 ![Gemini](https://img.shields.io/badge/AI-Gemini_Flash-orange.svg)
 ![License](https://img.shields.io/badge/License-MIT-yellow.svg)
 
@@ -14,31 +15,44 @@ The project is built on Clean Architecture principles and MVVM (Model-View-ViewM
 
 - **Domain Layer**: Contains core business logic, entities, and repository interfaces.
 - **Data Layer**: Handles persistence via JSON serialization and communicates with the Google Gemini API.
-- **Presentation Layer**: Built entirely with Jetpack Compose using Unidirectional Data Flow.
+- **Presentation Layer**: Built entirely with Compose Multiplatform using Unidirectional Data Flow, shared by Android and iOS.
+
+### Project structure
+
+```
+shared/       Kotlin Multiplatform module: domain, data, UI (commonMain)
+              + platform code (androidMain: SharedPreferences, dynamic color;
+                iosMain: NSUserDefaults, MainViewController)
+androidApp/   Android application (MainActivity, resources)
+iosApp/       Xcode project hosting the shared Compose UI
+```
 
 ## Key Features
 
 - **Routine Management**: Create and manage custom workout templates.
 - **Session Tracking**: Real-time logging of sets, reps, and weight with integrated rest timers.
 - **Personal Records**: Automated tracking of progress and estimated 1RM calculations.
-- **AI Assistant**: Integration with Gemini 1.5 Flash for training advice and routine suggestions.
+- **AI Assistant**: Integration with Gemini 2.5 Flash for training advice and routine suggestions.
 - **Privacy First**: All workout data is stored locally on your device.
 
 ## Tech Stack
 
 - **Language**: Kotlin
-- **UI Framework**: Jetpack Compose
+- **Platforms**: Kotlin Multiplatform (Android, iOS)
+- **UI Framework**: Compose Multiplatform
 - **Design System**: Material 3
-- **Navigation**: Compose Navigation
-- **AI Integration**: Google AI SDK (Gemini)
+- **Navigation**: Compose Multiplatform Navigation
+- **Persistence**: kotlinx.serialization (JSON) on SharedPreferences / NSUserDefaults
+- **AI Integration**: Gemini REST API via Ktor
 - **Dependency Management**: Version Catalogs (libs.versions.toml)
 
 ## Getting Started
 
 ### Prerequisites
 
-- Android Studio Ladybug or newer.
+- Android Studio (with the Kotlin Multiplatform plugin) or IntelliJ IDEA.
 - Android SDK 36 (target).
+- For iOS: a Mac with Xcode 16+.
 - A Gemini API Key from Google AI Studio.
 
 ### Installation
@@ -51,7 +65,15 @@ The project is built on Clean Architecture principles and MVVM (Model-View-ViewM
    GEMINI_API_KEY=your_api_key_here
    ```
 5. Sync the project with Gradle files.
-6. Build and run the application on an emulator or physical device.
+6. Build and run the `androidApp` configuration on an emulator or physical device
+   (or `./gradlew :androidApp:installDebug`).
+
+### iOS
+
+1. Copy `iosApp/Configuration/Secrets.xcconfig.template` to `iosApp/Configuration/Secrets.xcconfig`
+   and set `GEMINI_API_KEY` (and `TEAM_ID` to run on a device).
+2. Open `iosApp/iosApp.xcodeproj` in Xcode and run the `iosApp` scheme.
+   The "Compile Kotlin Framework" build phase builds the `Shared` framework through Gradle.
 
 ## Contributing
 

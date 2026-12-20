@@ -1,0 +1,10 @@
+TEAM_ID=
+PRODUCT_NAME=Gainy
+PRODUCT_BUNDLE_IDENTIFIER=com.kvrae.gainy.Gainy$(TEAM_ID)
+CURRENT_PROJECT_VERSION=1
+MARKETING_VERSION=1.0
+
+GEMINI_API_KEY=
+
+// Local, git-ignored overrides (copy Secrets.xcconfig.template -> Secrets.xcconfig).
+#include? "Secrets.xcconfig"

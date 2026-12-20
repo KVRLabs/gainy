@@ -5,7 +5,17 @@ This document serves as a guide for AI agents and developers to understand the p
 ## 1. Project Overview
 Gainy is designed to be a lightweight, privacy-focused training tracker. It emphasizes routines, workout sessions, notes, and Personal Record (PR) tracking.
 
-## 2. Architecture: Clean Architecture + MVVM
+## 2. Modules (Kotlin Multiplatform)
+- `shared/` – KMP library (Android + iOS). Almost all code lives in `src/commonMain`.
+  - `androidMain`: `SharedPreferencesStore`, Android dynamic color.
+  - `iosMain`: `UserDefaultsStore`, `MainViewController` (entry point called from Swift).
+- `androidApp/` – Android application; `MainActivity` builds an `AppContainer` and calls `App(container)`.
+- `iosApp/` – Xcode project; `ContentView.swift` hosts `MainViewController`.
+
+Keep `commonMain` free of `java.*` / `android.*` APIs: use `core/Platform.kt` (`randomId()`, `currentTimeMillis()`),
+kotlinx-datetime, and `expect`/`actual` for anything platform-specific.
+
+## 3. Architecture: Clean Architecture + MVVM
 The project follows a separation of concerns across three primary layers:
 
 ### A. Domain Layer (`com.kvrae.gainy.domain`)
@@ -14,28 +24,31 @@ The project follows a separation of concerns across three primary layers:
 - **UI State**: `WorkoutUiState` and `ChatUiState` reside here.
 
 ### B. Data Layer (`com.kvrae.gainy.data`)
-- **Implementations (`repository/`)**: `WorkoutRepositoryImpl` (JSON persistence) and `AiRepositoryImpl` (Google Gemini API).
-- **Persistence**: Local JSON storage and Google AI SDK for Gemini integration.
+- **Implementations (`repository/`)**: `WorkoutRepositoryImpl` (JSON persistence) and `AiRepositoryImpl` (Gemini API).
+- **Persistence**: kotlinx.serialization JSON stored through the `KeyValueStore` interface (`storage/`).
+- **Remote (`remote/`)**: `GeminiApi`, a Ktor client for the Gemini REST `generateContent` endpoint.
+- **DI (`di/AppContainer`)**: manual container created by each platform entry point.
 
 ### C. Presentation Layer (`com.kvrae.gainy.presentation`)
 - **State Management**: UDF with ViewModels exposing `uiState`.
 - **Screens**: Modularized screens (e.g., `DashboardScreen`, `WorkoutScreen`, `ChatScreen`).
-- **AI Assistant**: `ChatScreen` uses **Google Gemini 1.5 Flash** via an API key.
+- **AI Assistant**: `ChatScreen` uses **Gemini 2.5 Flash** via an API key.
 - **Common**: Reusable components in `presentation/common/`.
 
-## 3. Tech Stack & Best Practices
-- **UI**: Jetpack Compose with **Material 3**.
-- **AI**: **Google AI SDK** for Gemini integration.
-- **Navigation**: Compose Navigation with a single `NavHost` in `WorkoutApp.kt`.
+## 4. Tech Stack & Best Practices
+- **UI**: Compose Multiplatform with **Material 3**.
+- **AI**: Gemini REST API through **Ktor** (OkHttp engine on Android, Darwin on iOS).
+- **Navigation**: JetBrains Compose Navigation with a single `NavHost` (`ScreenNavigation.kt`).
+- **ViewModels**: JetBrains lifecycle-viewmodel, created with `viewModel { }` in `App()`.
 - **State**: `mutableStateOf` and `mutableStateMapOf` for reactive UI.
 - **Kotlin**: Coroutines, Flows, and KTX extensions.
 
-## 4. AI Assistant (Gemini) Integration
-- **API Key**: Requires a valid Gemini API key in `AiRepositoryImpl.kt` or passed via `MainActivity.kt`.
-- **Prompting**: Uses Gemini's chat history feature for context-aware conversations.
-- **Model**: Defaulted to `gemini-1.5-flash` for low latency and high efficiency.
+## 5. AI Assistant (Gemini) Integration
+- **API Key**: Android reads `GEMINI_API_KEY` from `local.properties` (BuildConfig); iOS reads it from `iosApp/Configuration/Secrets.xcconfig` via Info.plist.
+- **Prompting**: The full chat history is sent with each request for context-aware conversations.
+- **Model**: `GeminiApi.DEFAULT_MODEL` (`gemini-2.5-flash`).
 
-## 5. Development Guidelines
+## 6. Development Guidelines
 - **Adding Features**: Follow the Model -> Repository -> ViewModel -> UI flow.
 - **UI Components**: Keep components small and reusable. Use Material 3 tokens.
-- **Persistence**: Ensure JSON parsing is updated when changing data models.
+- **Persistence**: Models are `@Serializable`; keep field names stable (or add defaults) so stored data still decodes.
