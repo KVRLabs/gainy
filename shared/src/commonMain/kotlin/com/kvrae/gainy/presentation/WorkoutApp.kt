@@ -38,7 +38,7 @@ fun App(container: AppContainer) {
             WorkoutViewModel(container.workoutRepository, container.routineRepository, container.exerciseRepository)
         }
         val chatViewModel = viewModel { ChatViewModel(container.aiRepository) }
-        GainyApp(viewModel = workoutViewModel, chatViewModel = chatViewModel)
+        GainyApp(viewModel = workoutViewModel, chatViewModel = chatViewModel, container = container)
     }
 }
 
@@ -46,7 +46,8 @@ fun App(container: AppContainer) {
 @Composable
 fun GainyApp(
     viewModel: WorkoutViewModel,
-    chatViewModel: ChatViewModel
+    chatViewModel: ChatViewModel,
+    container: AppContainer
 ) {
     val navController = rememberNavController()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -101,7 +102,8 @@ fun GainyApp(
             innerPadding = innerPadding,
             state = state,
             viewModel = viewModel,
-            chatViewModel = chatViewModel
+            chatViewModel = chatViewModel,
+            container = container
         )
     }
 }

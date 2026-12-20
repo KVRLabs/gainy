@@ -6,7 +6,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
+import com.kvrae.gainy.di.AppContainer
+import com.kvrae.gainy.presentation.exercises.ExerciseDetailScreen
+import com.kvrae.gainy.presentation.exercises.ExercisesScreen
+import com.kvrae.gainy.presentation.exercises.ExercisesViewModel
+import com.kvrae.gainy.presentation.navigation.ExerciseDetailRoute
+import com.kvrae.gainy.presentation.navigation.ExercisesRoute
 import com.kvrae.gainy.presentation.chat.ChatScreen
 import com.kvrae.gainy.presentation.chat.ChatViewModel
 import com.kvrae.gainy.presentation.dashboard.DashboardScreen
@@ -26,6 +34,7 @@ fun NavigationHost(
     state: WorkoutUiState,
     viewModel: WorkoutViewModel,
     chatViewModel: ChatViewModel,
+    container: AppContainer,
 ) {
     val openWorkout = { navController.navigate(WorkoutRoute) { launchSingleTop = true } }
 
@@ -80,6 +89,20 @@ fun NavigationHost(
                     viewModel.discardWorkout()
                     navController.popBackStack()
                 },
+            )
+        }
+        composable<ExercisesRoute> {
+            val exercisesViewModel = viewModel { ExercisesViewModel(container.exerciseRepository) }
+            ExercisesScreen(
+                viewModel = exercisesViewModel,
+                onExerciseClick = { navController.navigate(ExerciseDetailRoute(it.id)) },
+            )
+        }
+        composable<ExerciseDetailRoute> { entry ->
+            ExerciseDetailScreen(
+                exerciseId = entry.toRoute<ExerciseDetailRoute>().exerciseId,
+                repository = container.exerciseRepository,
+                onBack = { navController.popBackStack() },
             )
         }
         composable<ChatRoute> {
