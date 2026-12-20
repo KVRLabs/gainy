@@ -49,6 +49,7 @@ fun WorkoutScreen(
     val restState by restTimer.state.collectAsStateWithLifecycle()
     var showPicker by remember { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
+    var showFinishDialog by remember { mutableStateOf(false) }
 
     if (activeWorkout == null) {
         EmptyWorkoutState(onBack)
@@ -63,6 +64,25 @@ fun WorkoutScreen(
             onToggle = { onAddExercise(it); showPicker = false },
             onDismiss = { showPicker = false },
             title = "Add exercise",
+        )
+    }
+
+    if (showFinishDialog) {
+        val unchecked = activeWorkout.exercises.sumOf { e -> e.sets.count { !it.isCompleted } }
+        val checked = activeWorkout.exercises.sumOf { e -> e.sets.count { it.isCompleted } }
+        AlertDialog(
+            onDismissRequest = { showFinishDialog = false },
+            title = { Text("Finish workout?") },
+            text = {
+                Text(
+                    if (checked == 0) "No sets are checked off, so this workout will be saved without any sets."
+                    else "$unchecked unchecked sets will be discarded. Checked sets are saved."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showFinishDialog = false; onFinishWorkout() }) { Text("Finish") }
+            },
+            dismissButton = { TextButton(onClick = { showFinishDialog = false }) { Text("Keep going") } },
         )
     }
 
@@ -147,7 +167,10 @@ fun WorkoutScreen(
         Spacer(Modifier.height(12.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = onFinishWorkout) { Text("Finish") }
+            Button(onClick = {
+                val anyUnchecked = activeWorkout.exercises.any { e -> e.sets.any { !it.isCompleted } }
+                if (anyUnchecked) showFinishDialog = true else onFinishWorkout()
+            }) { Text("Finish") }
             OutlinedButton(onClick = onBack) { Text("Minimize") }
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { showDiscardDialog = true }) {
