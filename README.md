@@ -82,3 +82,5 @@ Contributions are welcome. Please ensure that any new code follows the establish
 ## License
 
 This project is licensed under the MIT License.
+
+The bundled exercise library comes from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain, The Unlicense).
