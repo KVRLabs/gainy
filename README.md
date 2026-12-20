@@ -14,24 +14,28 @@ Gainy is a local-first training tracker designed for high-performance workout lo
 The project is built on Clean Architecture principles and MVVM (Model-View-ViewModel) pattern to ensure maintainability, testability, and scalability.
 
 - **Domain Layer**: Contains core business logic, entities, and repository interfaces.
-- **Data Layer**: Handles persistence via JSON serialization and communicates with the Google Gemini API.
+- **Data Layer**: Stores data in a local Room/SQLite database and communicates with the Google Gemini API.
 - **Presentation Layer**: Built entirely with Compose Multiplatform using Unidirectional Data Flow, shared by Android and iOS.
 
 ### Project structure
 
 ```
 shared/       Kotlin Multiplatform module: domain, data, UI (commonMain)
-              + platform code (androidMain: SharedPreferences, dynamic color;
-                iosMain: NSUserDefaults, MainViewController)
+              + platform code (androidMain/iosMain: database builder, key-value store;
+                iosMain: MainViewController)
+shared/schemas/  Exported Room database schemas
 androidApp/   Android application (MainActivity, resources)
 iosApp/       Xcode project hosting the shared Compose UI
 ```
 
 ## Key Features
 
-- **Routine Management**: Create and manage custom workout templates.
-- **Session Tracking**: Real-time logging of sets, reps, and weight with integrated rest timers.
-- **Personal Records**: Automated tracking of progress and estimated 1RM calculations.
+- **Exercise Library**: ~900 built-in exercises with muscles, equipment and instructions; search and filter by muscle.
+- **Routine Management**: Build routines from the library, reorder and edit them.
+- **Session Tracking**: Log sets, reps and weight with a rest timer. The workout in progress is saved as you go,
+  so it survives the app being closed.
+- **History**: Past workouts with per-exercise summaries and total volume.
+- **Personal Records**: Best estimated 1RM per exercise from working sets (warm-ups excluded).
 - **AI Assistant**: Integration with Gemini 2.5 Flash for training advice and routine suggestions.
 - **Privacy First**: All workout data is stored locally on your device.
 
@@ -42,7 +46,7 @@ iosApp/       Xcode project hosting the shared Compose UI
 - **UI Framework**: Compose Multiplatform
 - **Design System**: Material 3
 - **Navigation**: Compose Multiplatform Navigation
-- **Persistence**: kotlinx.serialization (JSON) on SharedPreferences / NSUserDefaults
+- **Persistence**: Room (Kotlin Multiplatform) with bundled SQLite
 - **AI Integration**: Gemini REST API via Ktor
 - **Dependency Management**: Version Catalogs (libs.versions.toml)
 
@@ -67,6 +71,8 @@ iosApp/       Xcode project hosting the shared Compose UI
 5. Sync the project with Gradle files.
 6. Build and run the `androidApp` configuration on an emulator or physical device
    (or `./gradlew :androidApp:installDebug`).
+
+Run the unit tests with `./gradlew :shared:testAndroidHostTest`.
 
 ### iOS
 
