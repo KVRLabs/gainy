@@ -8,8 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.kvrae.gainy.domain.model.WorkoutTemplate
-import com.kvrae.gainy.domain.model.WorkoutUiState
+import com.kvrae.gainy.domain.model.Routine
+import com.kvrae.gainy.presentation.workout.WorkoutUiState
 import com.kvrae.gainy.presentation.common.RoutineCard
 import com.kvrae.gainy.presentation.common.formatDate
 
@@ -17,8 +17,10 @@ import com.kvrae.gainy.presentation.common.formatDate
 fun DashboardScreen(
     state: WorkoutUiState,
     onCreateTemplate: () -> Unit,
-    onOpenRoutines: () -> Unit,
-    onStartWorkout: (WorkoutTemplate) -> Unit,
+    onEditRoutine: (Routine) -> Unit,
+    onStartWorkout: (Routine) -> Unit,
+    onStartEmptyWorkout: () -> Unit,
+    onResumeWorkout: () -> Unit,
     onDeleteTemplate: (String) -> Unit
 ) {
     LazyColumn(
@@ -27,8 +29,17 @@ fun DashboardScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        val activeWorkout = state.activeWorkout
         item {
-            WelcomeCard(onCreateTemplate, onOpenRoutines)
+            if (activeWorkout != null) {
+                ActiveWorkoutCard(
+                    title = activeWorkout.title,
+                    exerciseCount = activeWorkout.exercises.size,
+                    onResume = onResumeWorkout
+                )
+            } else {
+                WelcomeCard(onCreateTemplate, onStartEmptyWorkout)
+            }
         }
 
         item {
@@ -50,7 +61,7 @@ fun DashboardScreen(
                 template = template,
                 onStartWorkout = onStartWorkout,
                 onDeleteTemplate = onDeleteTemplate,
-                onEditTemplate = onOpenRoutines
+                onEditTemplate = { onEditRoutine(template) }
             )
         }
 
@@ -61,7 +72,23 @@ fun DashboardScreen(
 }
 
 @Composable
-private fun WelcomeCard(onCreateTemplate: () -> Unit, onOpenRoutines: () -> Unit) {
+private fun ActiveWorkoutCard(title: String, exerciseCount: Int, onResume: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Workout in progress", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            Text("$title • $exerciseCount exercises")
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = onResume) { Text("Resume workout") }
+        }
+    }
+}
+
+@Composable
+private fun WelcomeCard(onCreateTemplate: () -> Unit, onStartEmptyWorkout: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
@@ -73,7 +100,7 @@ private fun WelcomeCard(onCreateTemplate: () -> Unit, onOpenRoutines: () -> Unit
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(onClick = onCreateTemplate) { Text("Create routine") }
-                OutlinedButton(onClick = onOpenRoutines) { Text("Browse routines") }
+                OutlinedButton(onClick = onStartEmptyWorkout) { Text("Empty workout") }
             }
         }
     }
@@ -86,7 +113,7 @@ private fun PersonalRecordsCard(state: WorkoutUiState) {
             Text("Latest PRs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
             state.personalRecords.take(3).forEach { record ->
-                Text("${record.exerciseName}: ${record.weight} kg x ${record.reps} reps")
+                Text("${record.exerciseName}: ${record.weight} kg x ${record.reps} reps (e1RM ${record.estimated1RM} kg)")
                 Spacer(Modifier.height(4.dp))
             }
         }

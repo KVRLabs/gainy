@@ -7,15 +7,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.kvrae.gainy.domain.model.WorkoutTemplate
+import com.kvrae.gainy.domain.model.Routine
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
 @Composable
 fun RoutineCard(
-    template: WorkoutTemplate,
-    onStartWorkout: (WorkoutTemplate) -> Unit,
+    template: Routine,
+    onStartWorkout: (Routine) -> Unit,
     onDeleteTemplate: (String) -> Unit,
     onEditTemplate: () -> Unit
 ) {
@@ -32,6 +32,13 @@ fun RoutineCard(
                         Text(template.description, style = MaterialTheme.typography.bodyMedium)
                     }
                     Text("${template.exercises.size} exercises", style = MaterialTheme.typography.bodySmall)
+                    if (template.exercises.isNotEmpty()) {
+                        Text(
+                            template.exercises.joinToString { it.exercise.name },
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 2
+                        )
+                    }
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Button(onClick = { onStartWorkout(template) }) { Text("Start") }
@@ -65,3 +72,7 @@ fun formatDate(timestamp: Long): String {
         .date
     return "${shortMonthNames[date.month.ordinal]} ${date.day}"
 }
+
+/** Formats a weight without a trailing ".0" (80.0 -> "80", 82.5 -> "82.5"). */
+fun formatWeight(weight: Double): String =
+    if (weight % 1.0 == 0.0) weight.toLong().toString() else weight.toString()

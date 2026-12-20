@@ -3,10 +3,21 @@ package com.kvrae.gainy.presentation
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.kvrae.gainy.presentation.navigation.ChatRoute
+import com.kvrae.gainy.presentation.navigation.TopLevelDestination
 import com.kvrae.gainy.di.AppContainer
 import com.kvrae.gainy.presentation.chat.ChatViewModel
 import com.kvrae.gainy.presentation.workout.WorkoutViewModel
@@ -15,10 +26,19 @@ import com.kvrae.gainy.ui.theme.GainyTheme
 /** Shared entry point used by both the Android activity and the iOS view controller. */
 @Composable
 fun App(container: AppContainer) {
-    val workoutViewModel = viewModel { WorkoutViewModel(container.workoutRepository) }
-    val chatViewModel = viewModel { ChatViewModel(container.aiRepository) }
     GainyTheme {
-        GainyApp(viewModel = workoutViewModel, chatViewModel = chatViewModel)
+        val isReady by container.isReady.collectAsStateWithLifecycle()
+        if (!isReady) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            return@GainyTheme
+        }
+        val workoutViewModel = viewModel {
+            WorkoutViewModel(container.workoutRepository, container.routineRepository)
+        }
+        val chatViewModel = viewModel { ChatViewModel(container.aiRepository) }
+        GainyApp(viewModel = workoutViewModel, chatViewModel = chatViewModel, container = container)
     }
 }
 
@@ -26,25 +46,55 @@ fun App(container: AppContainer) {
 @Composable
 fun GainyApp(
     viewModel: WorkoutViewModel,
-    chatViewModel: ChatViewModel
+    chatViewModel: ChatViewModel,
+    container: AppContainer
 ) {
     val navController = rememberNavController()
-    val state = viewModel.uiState
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val destination = backStackEntry?.destination
+    val currentTab = TopLevelDestination.entries.firstOrNull { tab ->
+        destination?.hierarchy?.any { it.hasRoute(tab.route::class) } == true
+    }
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Gainy Training") },
-                actions = {
-                    IconButton(onClick = { navController.navigate("chat") }) {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = "AI Assistant")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary
+            // Tabs get the app bar; full-screen flows (workout, chat) draw their own header.
+            if (currentTab != null) {
+                TopAppBar(
+                    title = { Text(currentTab.label) },
+                    actions = {
+                        IconButton(onClick = { navController.navigate(ChatRoute) }) {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = "AI Assistant")
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        titleContentColor = MaterialTheme.colorScheme.onPrimary,
+                        actionIconContentColor = MaterialTheme.colorScheme.onPrimary
+                    )
                 )
-            )
+            }
+        },
+        bottomBar = {
+            if (currentTab != null) {
+                NavigationBar {
+                    TopLevelDestination.entries.forEach { tab ->
+                        NavigationBarItem(
+                            selected = tab == currentTab,
+                            onClick = {
+                                navController.navigate(tab.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = { Icon(tab.icon, contentDescription = null) },
+                            label = { Text(tab.label) }
+                        )
+                    }
+                }
+            }
         }
     ) { innerPadding ->
         NavigationHost(
@@ -52,7 +102,8 @@ fun GainyApp(
             innerPadding = innerPadding,
             state = state,
             viewModel = viewModel,
-            chatViewModel = chatViewModel
+            chatViewModel = chatViewModel,
+            container = container
         )
     }
 }

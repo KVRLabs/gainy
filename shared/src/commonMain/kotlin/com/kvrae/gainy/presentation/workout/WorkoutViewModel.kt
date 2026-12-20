@@ -1,100 +1,83 @@
 package com.kvrae.gainy.presentation.workout
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
-import com.kvrae.gainy.domain.model.*
+import androidx.lifecycle.viewModelScope
+import com.kvrae.gainy.domain.model.PersonalRecord
+import com.kvrae.gainy.domain.model.Routine
+import com.kvrae.gainy.domain.model.SetType
+import com.kvrae.gainy.domain.model.Workout
+import com.kvrae.gainy.domain.repository.RoutineRepository
 import com.kvrae.gainy.domain.repository.WorkoutRepository
-import com.kvrae.gainy.core.currentTimeMillis
-import com.kvrae.gainy.core.randomId
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
-class WorkoutViewModel(private val repository: WorkoutRepository) : ViewModel() {
-    var uiState by mutableStateOf(WorkoutUiState())
-        private set
+data class WorkoutUiState(
+    val routines: List<Routine> = emptyList(),
+    val history: List<Workout> = emptyList(),
+    val personalRecords: List<PersonalRecord> = emptyList(),
+    val activeWorkout: Workout? = null,
+)
 
-    init {
-        refresh()
+class WorkoutViewModel(
+    private val workouts: WorkoutRepository,
+    private val routines: RoutineRepository,
+) : ViewModel() {
+
+    val uiState: StateFlow<WorkoutUiState> = combine(
+        routines.observeRoutines(),
+        workouts.observeHistory(),
+        workouts.observePersonalRecords(),
+        workouts.observeActiveWorkout(),
+    ) { routineList, history, records, active ->
+        WorkoutUiState(routineList, history, records, active)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WorkoutUiState())
+
+    fun deleteRoutine(routineId: String) {
+        viewModelScope.launch { routines.deleteRoutine(routineId) }
     }
 
-    fun refresh() {
-        uiState = WorkoutUiState(
-            routines = repository.getTemplates(),
-            history = repository.getHistory(),
-            personalRecords = repository.getPersonalRecords(),
-            activeWorkout = uiState.activeWorkout
-        )
-    }
-
-    fun createTemplate(name: String, description: String, exerciseNames: List<String>) {
-        if (name.isBlank()) return
-        val exercises = exerciseNames.filter { it.isNotBlank() }.map { rawName ->
-            ExerciseTemplate(name = rawName.trim())
-        }
-        val template = WorkoutTemplate(name = name.trim(), description = description.trim(), exercises = exercises)
-        repository.createTemplate(template)
-        refresh()
-    }
-
-    fun deleteTemplate(templateId: String) {
-        repository.deleteTemplate(templateId)
-        refresh()
-    }
-
-    fun startWorkout(template: WorkoutTemplate) {
-        val sessionExercises = template.exercises.map { exercise ->
-            WorkoutExerciseEntry(name = exercise.name, notes = exercise.notes)
-        }
-        val session = WorkoutSession(
-            title = template.name,
-            exercises = sessionExercises
-        )
-        uiState = uiState.copy(activeWorkout = session)
+    fun startWorkout(routineId: String?) {
+        viewModelScope.launch { workouts.startWorkout(routineId) }
     }
 
     fun updateWorkoutNotes(notes: String) {
-        val current = uiState.activeWorkout ?: return
-        uiState = uiState.copy(activeWorkout = current.copy(notes = notes))
+        viewModelScope.launch { workouts.updateNotes(notes) }
     }
 
-    fun updateExerciseNotes(exerciseId: String, notes: String) {
-        val current = uiState.activeWorkout ?: return
-        val updatedExercises = current.exercises.map { exercise ->
-            if (exercise.id == exerciseId) exercise.copy(notes = notes) else exercise
+    fun updateExerciseNotes(workoutExerciseId: String, notes: String) {
+        viewModelScope.launch { workouts.updateExerciseNotes(workoutExerciseId, notes) }
+    }
+
+    fun logSet(workoutExerciseId: String, reps: Int, weight: Double, isWarmup: Boolean) {
+        viewModelScope.launch {
+            workouts.logSet(workoutExerciseId, reps, weight, if (isWarmup) SetType.WARMUP else SetType.NORMAL)
         }
-        uiState = uiState.copy(activeWorkout = current.copy(exercises = updatedExercises))
     }
 
-    fun logSet(exerciseId: String, reps: Int, weight: Double, isWarmup: Boolean) {
-        val current = uiState.activeWorkout ?: return
-        val updatedExercises = current.exercises.map { exercise ->
-            if (exercise.id == exerciseId) {
-                val updatedSets = exercise.sets + WorkoutSetEntry(
-                    id = randomId(),
-                    reps = reps,
-                    weight = weight,
-                    isWarmup = isWarmup
-                )
-                exercise.copy(sets = updatedSets)
-            } else {
-                exercise
-            }
-        }
-        val updatedWorkout = current.copy(exercises = updatedExercises)
-        uiState = uiState.copy(activeWorkout = updatedWorkout)
-        repository.trackSet(updatedWorkout.exercises.firstOrNull { it.id == exerciseId }?.name.orEmpty(), weight, reps)
-        refresh()
+    fun deleteSet(setId: String) {
+        viewModelScope.launch { workouts.deleteSet(setId) }
     }
 
-    fun finishWorkout(durationSeconds: Long) {
-        val current = uiState.activeWorkout ?: return
-        val completed = current.copy(endedAt = currentTimeMillis(), durationSeconds = durationSeconds)
-        repository.saveWorkout(completed)
-        uiState = uiState.copy(activeWorkout = null)
-        refresh()
+    fun addExercise(exerciseId: String) {
+        viewModelScope.launch { workouts.addExercise(exerciseId) }
     }
 
-    fun clearActiveWorkout() {
-        uiState = uiState.copy(activeWorkout = null)
+    fun removeExercise(workoutExerciseId: String) {
+        viewModelScope.launch { workouts.removeExercise(workoutExerciseId) }
+    }
+
+    fun finishWorkout() {
+        viewModelScope.launch { workouts.finishWorkout() }
+    }
+
+    fun discardWorkout() {
+        viewModelScope.launch { workouts.discardWorkout() }
+    }
+
+    fun deleteWorkout(workoutId: String) {
+        viewModelScope.launch { workouts.deleteWorkout(workoutId) }
     }
 }

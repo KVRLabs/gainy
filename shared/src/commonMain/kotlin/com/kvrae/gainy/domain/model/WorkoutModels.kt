@@ -1,67 +1,70 @@
 package com.kvrae.gainy.domain.model
 
-import com.kvrae.gainy.core.currentTimeMillis
-import com.kvrae.gainy.core.randomId
-import kotlinx.serialization.Serializable
-
-@Serializable
-data class WorkoutTemplate(
-    val id: String = randomId(),
+data class Exercise(
+    val id: String,
     val name: String,
-    val description: String = "",
-    val exercises: List<ExerciseTemplate> = emptyList(),
-    val createdAt: Long = currentTimeMillis()
+    val category: String,
+    val equipment: String?,
+    val level: String?,
+    val mechanic: String?,
+    val force: String?,
+    val primaryMuscles: List<String>,
+    val secondaryMuscles: List<String>,
+    val instructions: List<String>,
+    val isCustom: Boolean,
 )
 
-@Serializable
-data class ExerciseTemplate(
-    val id: String = randomId(),
+data class Routine(
+    val id: String,
     val name: String,
-    val muscleGroup: String = "General",
-    val notes: String = ""
+    val description: String,
+    val exercises: List<RoutineExercise>,
+    val createdAt: Long,
 )
 
-@Serializable
-data class WorkoutSession(
-    val id: String = randomId(),
+data class RoutineExercise(
+    val id: String,
+    val exercise: Exercise,
+    val notes: String,
+)
+
+data class Workout(
+    val id: String,
     val title: String,
-    val startedAt: Long = currentTimeMillis(),
-    val endedAt: Long? = null,
-    val durationSeconds: Long = 0,
-    val notes: String = "",
-    val exercises: List<WorkoutExerciseEntry> = emptyList()
+    val routineId: String?,
+    val startedAt: Long,
+    /** `null` while the workout is in progress. */
+    val endedAt: Long?,
+    val durationSeconds: Long,
+    val notes: String,
+    val exercises: List<WorkoutExercise>,
+) {
+    val isActive: Boolean get() = endedAt == null
+}
+
+data class WorkoutExercise(
+    val id: String,
+    val exercise: Exercise,
+    val notes: String,
+    val sets: List<WorkoutSet>,
 )
 
-@Serializable
-data class WorkoutExerciseEntry(
-    val id: String = randomId(),
-    val name: String,
-    val notes: String = "",
-    val sets: List<WorkoutSetEntry> = emptyList()
-)
-
-@Serializable
-data class WorkoutSetEntry(
-    val id: String = randomId(),
+data class WorkoutSet(
+    val id: String,
     val reps: Int,
     val weight: Double,
-    val isWarmup: Boolean = false,
-    val rir: Int = 0
+    val type: SetType,
+    val rir: Int?,
+    val completedAt: Long,
 )
 
-@Serializable
+enum class SetType { WARMUP, NORMAL, DROP, FAILURE }
+
 data class PersonalRecord(
-    val id: String = randomId(),
+    val exerciseId: String,
     val exerciseName: String,
     val weight: Double,
     val reps: Int,
     val estimated1RM: Double,
-    val date: Long = currentTimeMillis()
-)
-
-data class WorkoutUiState(
-    val routines: List<WorkoutTemplate> = emptyList(),
-    val history: List<WorkoutSession> = emptyList(),
-    val personalRecords: List<PersonalRecord> = emptyList(),
-    val activeWorkout: WorkoutSession? = null
+    val date: Long,
 )
