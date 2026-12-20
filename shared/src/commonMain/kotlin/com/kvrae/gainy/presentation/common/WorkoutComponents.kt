@@ -7,15 +7,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.kvrae.gainy.domain.model.WorkoutTemplate
+import com.kvrae.gainy.domain.model.Routine
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
 @Composable
 fun RoutineCard(
-    template: WorkoutTemplate,
-    onStartWorkout: (WorkoutTemplate) -> Unit,
+    template: Routine,
+    onStartWorkout: (Routine) -> Unit,
     onDeleteTemplate: (String) -> Unit,
     onEditTemplate: () -> Unit
 ) {

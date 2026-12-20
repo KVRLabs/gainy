@@ -1,17 +1,53 @@
 package com.kvrae.gainy.di
 
+import com.kvrae.gainy.data.local.AppDatabase
 import com.kvrae.gainy.data.remote.GeminiApi
 import com.kvrae.gainy.data.repository.AiRepositoryImpl
+import com.kvrae.gainy.data.repository.ExerciseRepositoryImpl
+import com.kvrae.gainy.data.repository.RoutineRepositoryImpl
 import com.kvrae.gainy.data.repository.WorkoutRepositoryImpl
 import com.kvrae.gainy.data.storage.KeyValueStore
 import com.kvrae.gainy.domain.repository.AiRepository
+import com.kvrae.gainy.domain.repository.ExerciseRepository
+import com.kvrae.gainy.domain.repository.RoutineRepository
 import com.kvrae.gainy.domain.repository.WorkoutRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
-/** Manual dependency container, created once per platform entry point. */
+/**
+ * Manual dependency container. Create exactly one per process (Application on Android,
+ * a top-level singleton on iOS) so there is a single database instance.
+ */
 class AppContainer(
+    database: AppDatabase,
     store: KeyValueStore,
-    geminiApiKey: String
+    geminiApiKey: String,
 ) {
-    val workoutRepository: WorkoutRepository by lazy { WorkoutRepositoryImpl(store) }
+    val exerciseRepository: ExerciseRepository = ExerciseRepositoryImpl(database.exerciseDao())
+    val routineRepository: RoutineRepository = RoutineRepositoryImpl(database.routineDao())
+    val workoutRepository: WorkoutRepository =
+        WorkoutRepositoryImpl(database.workoutDao(), database.routineDao())
     val aiRepository: AiRepository by lazy { AiRepositoryImpl(GeminiApi(apiKey = geminiApiKey)) }
+
+    private val _isReady = MutableStateFlow(false)
+
+    /** True once the exercise library is seeded. */
+    val isReady: StateFlow<Boolean> = _isReady.asStateFlow()
+
+    init {
+        CoroutineScope(SupervisorJob()).launch {
+            try {
+                exerciseRepository.ensureSeeded()
+            } catch (e: Exception) {
+                // Don't block the app; the next launch retries.
+                println("Gainy: startup data initialization failed: $e")
+            } finally {
+                _isReady.value = true
+            }
+        }
+    }
 }

@@ -1,106 +1,145 @@
 package com.kvrae.gainy.data.repository
 
-import com.kvrae.gainy.data.storage.KeyValueStore
+import com.kvrae.gainy.core.currentTimeMillis
+import com.kvrae.gainy.core.randomId
+import com.kvrae.gainy.data.local.dao.RoutineDao
+import com.kvrae.gainy.data.local.dao.WorkoutDao
+import com.kvrae.gainy.data.local.entity.WorkoutEntity
+import com.kvrae.gainy.data.local.entity.WorkoutExerciseEntity
+import com.kvrae.gainy.data.local.entity.WorkoutSetEntity
+import com.kvrae.gainy.data.local.toDomain
 import com.kvrae.gainy.domain.model.PersonalRecord
-import com.kvrae.gainy.domain.model.WorkoutSession
-import com.kvrae.gainy.domain.model.WorkoutTemplate
+import com.kvrae.gainy.domain.model.SetType
+import com.kvrae.gainy.domain.model.Workout
 import com.kvrae.gainy.domain.repository.WorkoutRepository
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import kotlin.math.roundToInt
+import com.kvrae.gainy.domain.usecase.estimateOneRepMax
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
-/**
- * JSON persistence. The stored document keeps the same shape (and storage key) as the
- * original Android-only implementation, so existing user data keeps loading.
- */
-class WorkoutRepositoryImpl(private val store: KeyValueStore) : WorkoutRepository {
-    private val key = "gainy_state"
+class WorkoutRepositoryImpl(
+    private val workoutDao: WorkoutDao,
+    private val routineDao: RoutineDao,
+) : WorkoutRepository {
 
-    private val templates = mutableListOf<WorkoutTemplate>()
-    private val history = mutableListOf<WorkoutSession>()
-    private val personalRecords = mutableListOf<PersonalRecord>()
+    /** Serializes writes so two quick taps can't create two active workouts. */
+    private val mutex = Mutex()
 
-    init {
-        loadState()
-    }
+    override fun observeActiveWorkout(): Flow<Workout?> =
+        workoutDao.observeActive().map { it?.toDomain() }
 
-    override fun getTemplates(): List<WorkoutTemplate> = templates.toList()
+    override fun observeHistory(): Flow<List<Workout>> =
+        workoutDao.observeHistory().map { list -> list.map { it.toDomain() } }
 
-    override fun createTemplate(template: WorkoutTemplate) {
-        templates.add(template)
-        persist()
-    }
-
-    override fun deleteTemplate(templateId: String) {
-        templates.removeAll { it.id == templateId }
-        persist()
-    }
-
-    override fun getHistory(): List<WorkoutSession> = history.sortedByDescending { it.startedAt }
-
-    override fun saveWorkout(session: WorkoutSession) {
-        history.add(0, session)
-        persist()
-    }
-
-    override fun getPersonalRecords(): List<PersonalRecord> = personalRecords.sortedByDescending { it.date }
-
-    override fun trackSet(exerciseName: String, weight: Double, reps: Int) {
-        val normalizedName = exerciseName.trim().lowercase()
-        val current = personalRecords.firstOrNull { it.exerciseName.trim().lowercase() == normalizedName }
-        val estimated1RM = weight * (1 + reps / 30.0)
-        val updatedRecord = if (current == null || weight > current.weight || (weight == current.weight && reps > current.reps)) {
-            PersonalRecord(
-                exerciseName = exerciseName.trim(),
-                weight = weight,
-                reps = reps,
-                estimated1RM = estimated1RM.roundToInt().toDouble()
-            )
-        } else {
-            current
+    override fun observePersonalRecords(): Flow<List<PersonalRecord>> =
+        workoutDao.observeWorkingSets().map { sets ->
+            sets.groupBy { it.exerciseId }
+                .map { (_, exerciseSets) ->
+                    // Best estimated 1RM; ties go to the heavier, then the earlier set.
+                    val best = exerciseSets.maxWith(
+                        compareBy(
+                            { estimateOneRepMax(it.weight, it.reps) },
+                            { it.weight },
+                            { -it.completedAt },
+                        )
+                    )
+                    PersonalRecord(
+                        exerciseId = best.exerciseId,
+                        exerciseName = best.exerciseName,
+                        weight = best.weight,
+                        reps = best.reps,
+                        estimated1RM = estimateOneRepMax(best.weight, best.reps),
+                        date = best.completedAt,
+                    )
+                }
+                .sortedByDescending { it.date }
         }
-        if (current == null) {
-            personalRecords.add(updatedRecord)
-        } else if (updatedRecord !== current) {
-            val index = personalRecords.indexOfFirst { it.id == current.id }
-            personalRecords[index] = updatedRecord
-        }
-        persist()
-    }
 
-    private fun loadState() {
-        val raw = store.getString(key) ?: return
-        val state = runCatching { json.decodeFromString<StoredState>(raw) }.getOrNull() ?: return
-        templates.clear()
-        history.clear()
-        personalRecords.clear()
-        templates.addAll(state.templates)
-        // The legacy format stored "no end time" as 0.
-        history.addAll(state.history.map { it.copy(endedAt = it.endedAt?.takeIf { end -> end > 0L }) })
-        personalRecords.addAll(state.personalRecords)
-    }
-
-    private fun persist() {
-        val state = StoredState(
-            templates = templates.toList(),
-            history = history.toList(),
-            personalRecords = personalRecords.toList()
+    override suspend fun startWorkout(routineId: String?): String = mutex.withLock {
+        workoutDao.getActive()?.let { return it.id }
+        val routine = routineId?.let { routineDao.getById(it) }
+        val workout = WorkoutEntity(
+            id = randomId(),
+            title = routine?.routine?.name ?: "Workout",
+            routineId = routine?.routine?.id,
+            startedAt = currentTimeMillis(),
+            endedAt = null,
+            durationSeconds = 0,
+            notes = "",
         )
-        store.putString(key, json.encodeToString(StoredState.serializer(), state))
+        val exercises = routine?.exercises
+            ?.sortedBy { it.routineExercise.position }
+            ?.mapIndexed { index, item ->
+                WorkoutExerciseEntity(
+                    id = randomId(),
+                    workoutId = workout.id,
+                    exerciseId = item.exercise.id,
+                    position = index,
+                    notes = item.routineExercise.notes,
+                )
+            }
+            .orEmpty()
+        workoutDao.insertFull(workout, exercises, emptyList())
+        workout.id
     }
 
-    @Serializable
-    private data class StoredState(
-        val templates: List<WorkoutTemplate> = emptyList(),
-        val history: List<WorkoutSession> = emptyList(),
-        val personalRecords: List<PersonalRecord> = emptyList()
-    )
+    override suspend fun addExercise(exerciseId: String) = mutex.withLock {
+        val workoutId = workoutDao.getActive()?.id ?: return@withLock
+        workoutDao.insertWorkoutExercises(
+            listOf(
+                WorkoutExerciseEntity(
+                    id = randomId(),
+                    workoutId = workoutId,
+                    exerciseId = exerciseId,
+                    position = workoutDao.nextExercisePosition(workoutId),
+                    notes = "",
+                )
+            )
+        )
+    }
 
-    private companion object {
-        val json = Json {
-            ignoreUnknownKeys = true
-            coerceInputValues = true
-            encodeDefaults = true
+    override suspend fun removeExercise(workoutExerciseId: String) =
+        workoutDao.deleteWorkoutExercise(workoutExerciseId)
+
+    override suspend fun updateNotes(notes: String) {
+        val workoutId = workoutDao.getActive()?.id ?: return
+        workoutDao.updateNotes(workoutId, notes)
+    }
+
+    override suspend fun updateExerciseNotes(workoutExerciseId: String, notes: String) =
+        workoutDao.updateExerciseNotes(workoutExerciseId, notes)
+
+    override suspend fun logSet(workoutExerciseId: String, reps: Int, weight: Double, type: SetType) =
+        mutex.withLock {
+            workoutDao.insertSets(
+                listOf(
+                    WorkoutSetEntity(
+                        id = randomId(),
+                        workoutExerciseId = workoutExerciseId,
+                        position = workoutDao.nextSetPosition(workoutExerciseId),
+                        reps = reps,
+                        weight = weight,
+                        type = type.name,
+                        rir = null,
+                        completedAt = currentTimeMillis(),
+                    )
+                )
+            )
         }
+
+    override suspend fun deleteSet(setId: String) = workoutDao.deleteSet(setId)
+
+    override suspend fun finishWorkout() = mutex.withLock {
+        val active = workoutDao.getActive() ?: return@withLock
+        val now = currentTimeMillis()
+        workoutDao.finish(active.id, endedAt = now, durationSeconds = (now - active.startedAt) / 1000)
     }
+
+    override suspend fun discardWorkout() = mutex.withLock {
+        val active = workoutDao.getActive() ?: return@withLock
+        workoutDao.deleteWorkout(active.id)
+    }
+
+    override suspend fun deleteWorkout(id: String) = workoutDao.deleteWorkout(id)
 }

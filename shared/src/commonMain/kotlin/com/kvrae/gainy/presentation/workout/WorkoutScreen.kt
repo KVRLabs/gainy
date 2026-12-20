@@ -9,7 +9,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.kvrae.gainy.domain.model.WorkoutUiState
+import com.kvrae.gainy.core.currentTimeMillis
+import com.kvrae.gainy.domain.model.SetType
 import com.kvrae.gainy.presentation.common.formatDuration
 import kotlinx.coroutines.delay
 
@@ -20,21 +21,12 @@ fun WorkoutScreen(
     onUpdateNotes: (String) -> Unit,
     onUpdateExerciseNotes: (String, String) -> Unit,
     onLogSet: (String, Int, Double, Boolean) -> Unit,
-    onFinishWorkout: (Long) -> Unit,
+    onFinishWorkout: () -> Unit,
     onClear: () -> Unit
 ) {
     val activeWorkout = state.activeWorkout
-    var elapsedSeconds by remember { mutableIntStateOf(0) }
-    var isTimerRunning by remember { mutableStateOf(false) }
     var restSeconds by remember { mutableIntStateOf(60) }
     var isRestRunning by remember { mutableStateOf(false) }
-
-    LaunchedEffect(isTimerRunning) {
-        while (isTimerRunning) {
-            delay(1000L)
-            elapsedSeconds += 1
-        }
-    }
 
     LaunchedEffect(isRestRunning) {
         while (isRestRunning) {
@@ -52,52 +44,61 @@ fun WorkoutScreen(
         return
     }
 
+    // Elapsed time is derived from the persisted start time, so it survives restarts.
+    var elapsedSeconds by remember { mutableIntStateOf(0) }
+    LaunchedEffect(activeWorkout.id) {
+        while (true) {
+            elapsedSeconds = ((currentTimeMillis() - activeWorkout.startedAt) / 1000).toInt().coerceAtLeast(0)
+            delay(1000L)
+        }
+    }
+
     val exerciseInputs = remember { mutableStateMapOf<String, ExerciseInputState>() }
+    // Text fields keep local state; writes go to the database in the background.
+    var workoutNotes by remember(activeWorkout.id) { mutableStateOf(activeWorkout.notes) }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         WorkoutSessionHeader(
             title = activeWorkout.title,
             elapsedSeconds = elapsedSeconds,
-            isTimerRunning = isTimerRunning,
-            onToggleTimer = { isTimerRunning = !isTimerRunning },
-            onResetTimer = { isTimerRunning = false; elapsedSeconds = 0 },
             restSeconds = restSeconds,
             isRestRunning = isRestRunning,
             onToggleRest = { isRestRunning = !isRestRunning },
             onResetRest = { isRestRunning = false; restSeconds = 60 }
         )
-        
+
         Spacer(Modifier.height(12.dp))
-        
+
         OutlinedTextField(
-            value = activeWorkout.notes,
-            onValueChange = onUpdateNotes,
+            value = workoutNotes,
+            onValueChange = { workoutNotes = it; onUpdateNotes(it) },
             label = { Text("Workout notes") },
             modifier = Modifier.fillMaxWidth()
         )
-        
+
         Spacer(Modifier.height(12.dp))
-        
+
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
-            items(activeWorkout.exercises) { exercise ->
-                val input = exerciseInputs.getOrPut(exercise.id) { ExerciseInputState() }
+            items(activeWorkout.exercises, key = { it.id }) { entry ->
+                val input = exerciseInputs.getOrPut(entry.id) { ExerciseInputState() }
+                var notes by remember(entry.id) { mutableStateOf(entry.notes) }
                 ExerciseSessionCard(
-                    exerciseName = exercise.name,
-                    notes = exercise.notes,
-                    onUpdateNotes = { onUpdateExerciseNotes(exercise.id, it) },
+                    exerciseName = entry.exercise.name,
+                    notes = notes,
+                    onUpdateNotes = { notes = it; onUpdateExerciseNotes(entry.id, it) },
                     inputState = input,
-                    onLogSet = { reps, weight, isWarmup -> onLogSet(exercise.id, reps, weight, isWarmup) },
-                    loggedSets = exercise.sets.map { set ->
-                        "${set.reps} reps @ ${set.weight} kg${if (set.isWarmup) " (warm-up)" else ""}"
+                    onLogSet = { reps, weight, isWarmup -> onLogSet(entry.id, reps, weight, isWarmup) },
+                    loggedSets = entry.sets.map { set ->
+                        "${set.reps} reps @ ${set.weight} kg${if (set.type == SetType.WARMUP) " (warm-up)" else ""}"
                     }
                 )
             }
         }
-        
+
         Spacer(Modifier.height(12.dp))
-        
+
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { onFinishWorkout(elapsedSeconds.toLong()) }) { Text("Finish workout") }
+            Button(onClick = onFinishWorkout) { Text("Finish workout") }
             OutlinedButton(onClick = onBack) { Text("Back") }
         }
     }
@@ -121,9 +122,6 @@ private fun EmptyWorkoutState(onBack: () -> Unit, onClear: () -> Unit) {
 private fun WorkoutSessionHeader(
     title: String,
     elapsedSeconds: Int,
-    isTimerRunning: Boolean,
-    onToggleTimer: () -> Unit,
-    onResetTimer: () -> Unit,
     restSeconds: Int,
     isRestRunning: Boolean,
     onToggleRest: () -> Unit,
@@ -134,11 +132,6 @@ private fun WorkoutSessionHeader(
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
             Text("Workout timer: ${formatDuration(elapsedSeconds)}")
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onToggleTimer) { Text(if (isTimerRunning) "Pause" else "Start") }
-                OutlinedButton(onClick = onResetTimer) { Text("Reset") }
-            }
             Spacer(Modifier.height(8.dp))
             Text("Rest timer: ${formatDuration(restSeconds)}")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -14,7 +14,7 @@ import com.kvrae.gainy.presentation.workout.WorkoutScreen
 fun NavigationHost(
     navController: androidx.navigation.NavHostController,
     innerPadding: PaddingValues,
-    state: com.kvrae.gainy.domain.model.WorkoutUiState,
+    state: com.kvrae.gainy.presentation.workout.WorkoutUiState,
     viewModel: com.kvrae.gainy.presentation.workout.WorkoutViewModel,
     chatViewModel: com.kvrae.gainy.presentation.chat.ChatViewModel
 ) {
@@ -29,11 +29,11 @@ fun NavigationHost(
                 state = state,
                 onCreateTemplate = { navController.navigate("routines") },
                 onOpenRoutines = { navController.navigate("routines") },
-                onStartWorkout = { template ->
-                    viewModel.startWorkout(template)
+                onStartWorkout = { routine ->
+                    viewModel.startWorkout(routine.id)
                     navController.navigate("workout")
                 },
-                onDeleteTemplate = { viewModel.deleteTemplate(it) }
+                onDeleteTemplate = { viewModel.deleteRoutine(it) }
             )
         }
         composable("routines") {
@@ -41,10 +41,10 @@ fun NavigationHost(
                 state = state,
                 onBack = { navController.popBackStack() },
                 onCreateTemplate = { name, description, exercises ->
-                    viewModel.createTemplate(name, description, exercises)
+                    viewModel.createRoutine(name, description, exercises)
                     navController.popBackStack()
                 },
-                onDeleteTemplate = { viewModel.deleteTemplate(it) }
+                onDeleteTemplate = { viewModel.deleteRoutine(it) }
             )
         }
         composable("workout") {
@@ -58,12 +58,12 @@ fun NavigationHost(
                 onLogSet = { exerciseId, reps, weight, isWarmup ->
                     viewModel.logSet(exerciseId, reps, weight, isWarmup)
                 },
-                onFinishWorkout = { duration ->
-                    viewModel.finishWorkout(duration)
+                onFinishWorkout = {
+                    viewModel.finishWorkout()
                     navController.popBackStack("dashboard", false)
                 },
                 onClear = {
-                    viewModel.clearActiveWorkout()
+                    viewModel.discardWorkout()
                     navController.popBackStack("dashboard", false)
                 }
             )

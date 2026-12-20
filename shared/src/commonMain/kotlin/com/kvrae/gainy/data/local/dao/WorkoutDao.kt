@@ -2,6 +2,7 @@ package com.kvrae.gainy.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import com.kvrae.gainy.data.local.entity.SetWithExercise
@@ -35,13 +36,13 @@ abstract class WorkoutDao {
     )
     abstract fun observeWorkingSets(): Flow<List<SetWithExercise>>
 
-    @Insert
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract suspend fun insertWorkout(workout: WorkoutEntity)
 
-    @Insert
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract suspend fun insertWorkoutExercises(exercises: List<WorkoutExerciseEntity>)
 
-    @Insert
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract suspend fun insertSets(sets: List<WorkoutSetEntity>)
 
     @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM workout_exercises WHERE workoutId = :workoutId")

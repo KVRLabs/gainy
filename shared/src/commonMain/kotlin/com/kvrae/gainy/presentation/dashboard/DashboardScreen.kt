@@ -8,8 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.kvrae.gainy.domain.model.WorkoutTemplate
-import com.kvrae.gainy.domain.model.WorkoutUiState
+import com.kvrae.gainy.domain.model.Routine
+import com.kvrae.gainy.presentation.workout.WorkoutUiState
 import com.kvrae.gainy.presentation.common.RoutineCard
 import com.kvrae.gainy.presentation.common.formatDate
 
@@ -18,7 +18,7 @@ fun DashboardScreen(
     state: WorkoutUiState,
     onCreateTemplate: () -> Unit,
     onOpenRoutines: () -> Unit,
-    onStartWorkout: (WorkoutTemplate) -> Unit,
+    onStartWorkout: (Routine) -> Unit,
     onDeleteTemplate: (String) -> Unit
 ) {
     LazyColumn(

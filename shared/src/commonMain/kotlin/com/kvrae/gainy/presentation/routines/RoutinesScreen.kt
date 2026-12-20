@@ -12,7 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import com.kvrae.gainy.domain.model.WorkoutUiState
+import com.kvrae.gainy.presentation.workout.WorkoutUiState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -1,13 +1,25 @@
 package com.kvrae.gainy.domain.repository
 
-import com.kvrae.gainy.domain.model.*
+import com.kvrae.gainy.domain.model.PersonalRecord
+import com.kvrae.gainy.domain.model.SetType
+import com.kvrae.gainy.domain.model.Workout
+import kotlinx.coroutines.flow.Flow
 
 interface WorkoutRepository {
-    fun getTemplates(): List<WorkoutTemplate>
-    fun createTemplate(template: WorkoutTemplate)
-    fun deleteTemplate(templateId: String)
-    fun getHistory(): List<WorkoutSession>
-    fun saveWorkout(session: WorkoutSession)
-    fun getPersonalRecords(): List<PersonalRecord>
-    fun trackSet(exerciseName: String, weight: Double, reps: Int)
+    /** The in-progress workout, persisted so it survives the app being killed. */
+    fun observeActiveWorkout(): Flow<Workout?>
+    fun observeHistory(): Flow<List<Workout>>
+    fun observePersonalRecords(): Flow<List<PersonalRecord>>
+
+    /** Starts a workout from a routine (or an empty one). Returns the existing active workout if there is one. */
+    suspend fun startWorkout(routineId: String?): String
+    suspend fun addExercise(exerciseId: String)
+    suspend fun removeExercise(workoutExerciseId: String)
+    suspend fun updateNotes(notes: String)
+    suspend fun updateExerciseNotes(workoutExerciseId: String, notes: String)
+    suspend fun logSet(workoutExerciseId: String, reps: Int, weight: Double, type: SetType)
+    suspend fun deleteSet(setId: String)
+    suspend fun finishWorkout()
+    suspend fun discardWorkout()
+    suspend fun deleteWorkout(id: String)
 }
