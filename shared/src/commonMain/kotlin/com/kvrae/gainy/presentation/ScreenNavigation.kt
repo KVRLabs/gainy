@@ -13,6 +13,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.kvrae.gainy.di.AppContainer
 import com.kvrae.gainy.presentation.exercises.ExerciseDetailScreen
+import com.kvrae.gainy.presentation.exercises.ExerciseDetailViewModel
 import com.kvrae.gainy.presentation.exercises.ExercisesScreen
 import com.kvrae.gainy.presentation.exercises.ExercisesViewModel
 import com.kvrae.gainy.presentation.navigation.ExerciseDetailRoute
@@ -151,11 +152,11 @@ fun NavigationHost(
             )
         }
         composable<ExerciseDetailRoute> { entry ->
-            ExerciseDetailScreen(
-                exerciseId = entry.toRoute<ExerciseDetailRoute>().exerciseId,
-                repository = container.exerciseRepository,
-                onBack = { navController.popBackStack() },
-            )
+            val exerciseId = entry.toRoute<ExerciseDetailRoute>().exerciseId
+            val detailViewModel = viewModel {
+                ExerciseDetailViewModel(exerciseId, container.exerciseRepository, container.workoutRepository)
+            }
+            ExerciseDetailScreen(viewModel = detailViewModel, onBack = { navController.popBackStack() })
         }
         composable<SettingsRoute> {
             SettingsScreen(
