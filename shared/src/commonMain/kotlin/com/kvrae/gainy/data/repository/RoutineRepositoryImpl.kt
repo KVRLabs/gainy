@@ -7,6 +7,7 @@ import com.kvrae.gainy.data.local.entity.RoutineEntity
 import com.kvrae.gainy.data.local.entity.RoutineExerciseEntity
 import com.kvrae.gainy.data.local.toDomain
 import com.kvrae.gainy.domain.model.Routine
+import com.kvrae.gainy.domain.model.RoutineExercise
 import com.kvrae.gainy.domain.repository.RoutineRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -22,7 +23,7 @@ class RoutineRepositoryImpl(private val dao: RoutineDao) : RoutineRepository {
         id: String?,
         name: String,
         description: String,
-        exerciseIds: List<String>,
+        exercises: List<RoutineExercise>,
     ): String {
         val now = currentTimeMillis()
         val existing = id?.let { dao.getById(it)?.routine }
@@ -33,16 +34,21 @@ class RoutineRepositoryImpl(private val dao: RoutineDao) : RoutineRepository {
             createdAt = existing?.createdAt ?: now,
             updatedAt = now,
         )
-        val exercises = exerciseIds.mapIndexed { index, exerciseId ->
+        val entities = exercises.mapIndexed { index, entry ->
             RoutineExerciseEntity(
                 id = randomId(),
                 routineId = routine.id,
-                exerciseId = exerciseId,
+                exerciseId = entry.exercise.id,
                 position = index,
-                notes = "",
+                notes = entry.notes,
+                targetSets = entry.targetSets.coerceIn(1, 20),
+                targetReps = entry.targetReps,
+                targetWeight = entry.targetWeight,
+                restSeconds = entry.restSeconds,
+                supersetGroup = entry.supersetGroup,
             )
         }
-        dao.save(routine, exercises)
+        dao.save(routine, entities)
         return routine.id
     }
 

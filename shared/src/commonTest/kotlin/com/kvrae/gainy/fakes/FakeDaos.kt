@@ -37,6 +37,20 @@ class FakeExerciseRepository : ExerciseRepository {
             ?: exercise(id = "custom:${exercises.size}", name = name.trim(), isCustom = true).also { exercises += it }
 }
 
+fun exerciseEntity(id: String, name: String = id) = com.kvrae.gainy.data.local.entity.ExerciseEntity(
+    id = id,
+    name = name,
+    category = "strength",
+    equipment = null,
+    level = null,
+    mechanic = null,
+    force = null,
+    primaryMuscles = emptyList(),
+    secondaryMuscles = emptyList(),
+    instructions = emptyList(),
+    isCustom = false,
+)
+
 fun exercise(id: String, name: String, muscles: List<String> = emptyList(), isCustom: Boolean = false) = Exercise(
     id = id,
     name = name,
@@ -54,9 +68,11 @@ fun exercise(id: String, name: String, muscles: List<String> = emptyList(), isCu
 class FakeRoutineDao : RoutineDao() {
     val routines = mutableMapOf<String, RoutineEntity>()
     val routineExercises = mutableListOf<RoutineExerciseEntity>()
+    /** Full routines returned by [getById]; tests populate this directly. */
+    val stored = mutableMapOf<String, RoutineWithExercises>()
 
-    override fun observeAll(): Flow<List<RoutineWithExercises>> = flowOf(emptyList())
-    override suspend fun getById(id: String): RoutineWithExercises? = null
+    override fun observeAll(): Flow<List<RoutineWithExercises>> = flowOf(stored.values.toList())
+    override suspend fun getById(id: String): RoutineWithExercises? = stored[id]
     override suspend fun upsert(routine: RoutineEntity) {
         routines[routine.id] = routine
     }
@@ -106,6 +122,51 @@ class FakeWorkoutDao : WorkoutDao() {
     override suspend fun finish(id: String, endedAt: Long, durationSeconds: Long) {
         workouts[id] = workouts.getValue(id).copy(endedAt = endedAt, durationSeconds = durationSeconds)
     }
+    override fun observeWorkout(id: String): Flow<WorkoutWithExercises?> = flowOf(null)
+
+    override suspend fun previousSets(exerciseId: String): List<WorkoutSetEntity> {
+        val finished = workouts.values.filter { it.endedAt != null }.sortedByDescending { it.startedAt }
+        val last = finished.firstOrNull { w ->
+            workoutExercises.values.any { it.workoutId == w.id && it.exerciseId == exerciseId }
+        } ?: return emptyList()
+        val entries = workoutExercises.values.filter { it.workoutId == last.id && it.exerciseId == exerciseId }
+            .sortedBy { it.position }
+        return entries.flatMap { e ->
+            sets.values.filter { it.workoutExerciseId == e.id && it.isCompleted }.sortedBy { it.position }
+        }
+    }
+    override suspend fun getSet(id: String): WorkoutSetEntity? = sets[id]
+    override suspend fun setsFor(workoutExerciseId: String): List<WorkoutSetEntity> =
+        sets.values.filter { it.workoutExerciseId == workoutExerciseId }.sortedBy { it.position }
+    override suspend fun getWorkoutExercise(id: String): WorkoutExerciseEntity? = workoutExercises[id]
+    override suspend fun exercisesFor(workoutId: String): List<WorkoutExerciseEntity> =
+        workoutExercises.values.filter { it.workoutId == workoutId }.sortedBy { it.position }
+    override suspend fun updateSetValues(id: String, reps: Int, weight: Double) {
+        sets[id] = sets.getValue(id).copy(reps = reps, weight = weight)
+    }
+    override suspend fun updateSetType(id: String, type: String) {
+        sets[id] = sets.getValue(id).copy(type = type)
+    }
+    override suspend fun updateSetRpe(id: String, rpe: Double?) {
+        sets[id] = sets.getValue(id).copy(rpe = rpe)
+    }
+    override suspend fun updateSetCompleted(id: String, completed: Boolean, completedAt: Long) {
+        sets[id] = sets.getValue(id).copy(isCompleted = completed, completedAt = completedAt)
+    }
+    override suspend fun updateSupersetGroup(id: String, group: Int?) {
+        workoutExercises[id] = workoutExercises.getValue(id).copy(supersetGroup = group)
+    }
+    override suspend fun updateRestSeconds(id: String, restSeconds: Int) {
+        workoutExercises[id] = workoutExercises.getValue(id).copy(restSeconds = restSeconds)
+    }
+    override suspend fun updateTitle(id: String, title: String) {
+        workouts[id] = workouts.getValue(id).copy(title = title)
+    }
+    override suspend fun deleteIncompleteSets(workoutId: String) {
+        val ids = workoutExercises.values.filter { it.workoutId == workoutId }.map { it.id }.toSet()
+        sets.values.removeAll { it.workoutExerciseId in ids && !it.isCompleted }
+    }
+
     override suspend fun deleteSet(id: String) {
         sets.remove(id)
     }

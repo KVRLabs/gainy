@@ -5,6 +5,7 @@ import com.kvrae.gainy.data.local.createDatabase
 import com.kvrae.gainy.data.storage.UserDefaultsStore
 import com.kvrae.gainy.di.AppContainer
 import com.kvrae.gainy.presentation.App
+import com.kvrae.gainy.timer.IosRestTimerNotifier
 import platform.UIKit.UIViewController
 
 /** One container (and one database) per process. */
@@ -15,6 +16,7 @@ private fun containerFor(geminiApiKey: String): AppContainer =
         database = createDatabase(),
         store = UserDefaultsStore(),
         geminiApiKey = geminiApiKey,
+        restTimerNotifier = IosRestTimerNotifier(),
     ).also { container = it }
 
 /** Called from Swift (`MainViewControllerKt.MainViewController(geminiApiKey:)`). */

@@ -2,60 +2,54 @@ package com.kvrae.gainy.presentation.workout
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.kvrae.gainy.core.currentTimeMillis
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kvrae.gainy.data.timer.RestTimer
 import com.kvrae.gainy.domain.model.Exercise
 import com.kvrae.gainy.domain.model.SetType
 import com.kvrae.gainy.domain.model.WorkoutExercise
-import com.kvrae.gainy.domain.model.WorkoutSet
+import com.kvrae.gainy.domain.usecase.supersetLabels
+import com.kvrae.gainy.presentation.common.SupersetLabel
 import com.kvrae.gainy.presentation.common.formatDuration
-import com.kvrae.gainy.presentation.common.formatWeight
 import com.kvrae.gainy.presentation.exercises.ExercisesViewModel
 import com.kvrae.gainy.presentation.routines.ExercisePickerDialog
+import com.kvrae.gainy.presentation.settings.REST_PRESETS
 import kotlinx.coroutines.delay
 
 @Composable
 fun WorkoutScreen(
     state: WorkoutUiState,
     pickerViewModel: ExercisesViewModel,
+    restTimer: RestTimer,
     onBack: () -> Unit,
     onUpdateNotes: (String) -> Unit,
     onUpdateExerciseNotes: (String, String) -> Unit,
-    onLogSet: (String, Int, Double, Boolean) -> Unit,
-    onDeleteSet: (String) -> Unit,
+    setActions: SetActions,
+    onAddSet: (String) -> Unit,
+    onRestChange: (String, Int) -> Unit,
+    onSupersetWithNext: (String) -> Unit,
+    onRemoveFromSuperset: (String) -> Unit,
     onAddExercise: (Exercise) -> Unit,
     onRemoveExercise: (String) -> Unit,
     onFinishWorkout: () -> Unit,
     onDiscardWorkout: () -> Unit,
 ) {
     val activeWorkout = state.activeWorkout
-    var restSeconds by remember { mutableIntStateOf(60) }
-    var isRestRunning by remember { mutableStateOf(false) }
+    val restState by restTimer.state.collectAsStateWithLifecycle()
     var showPicker by remember { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
-
-    LaunchedEffect(isRestRunning) {
-        while (isRestRunning) {
-            delay(1000L)
-            restSeconds -= 1
-            if (restSeconds <= 0) {
-                isRestRunning = false
-                restSeconds = 60
-            }
-        }
-    }
+    var showFinishDialog by remember { mutableStateOf(false) }
 
     if (activeWorkout == null) {
         EmptyWorkoutState(onBack)
@@ -70,6 +64,25 @@ fun WorkoutScreen(
             onToggle = { onAddExercise(it); showPicker = false },
             onDismiss = { showPicker = false },
             title = "Add exercise",
+        )
+    }
+
+    if (showFinishDialog) {
+        val unchecked = activeWorkout.exercises.sumOf { e -> e.sets.count { !it.isCompleted } }
+        val checked = activeWorkout.exercises.sumOf { e -> e.sets.count { it.isCompleted } }
+        AlertDialog(
+            onDismissRequest = { showFinishDialog = false },
+            title = { Text("Finish workout?") },
+            text = {
+                Text(
+                    if (checked == 0) "No sets are checked off, so this workout will be saved without any sets."
+                    else "$unchecked unchecked sets will be discarded. Checked sets are saved."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showFinishDialog = false; onFinishWorkout() }) { Text("Finish") }
+            },
+            dismissButton = { TextButton(onClick = { showFinishDialog = false }) { Text("Keep going") } },
         )
     }
 
@@ -94,20 +107,22 @@ fun WorkoutScreen(
         }
     }
 
-    val exerciseInputs = remember { mutableStateMapOf<String, ExerciseInputState>() }
     // Text fields keep local state; writes go to the database in the background.
     var workoutNotes by remember(activeWorkout.id) { mutableStateOf(activeWorkout.notes) }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
             item {
+                val allSets = activeWorkout.exercises.flatMap { it.sets }
                 WorkoutSessionHeader(
                     title = activeWorkout.title,
+                    progress = "${allSets.count { it.isCompleted }}/${allSets.size} sets done",
                     elapsedSeconds = elapsedSeconds,
-                    restSeconds = restSeconds,
-                    isRestRunning = isRestRunning,
-                    onToggleRest = { isRestRunning = !isRestRunning },
-                    onResetRest = { isRestRunning = false; restSeconds = 60 }
+                    onStartRest = {
+                        val last = activeWorkout.exercises.lastOrNull { e -> e.sets.any { it.isCompleted } }
+                            ?: activeWorkout.exercises.firstOrNull()
+                        restTimer.start(last?.restSeconds ?: 90, last?.exercise?.name ?: "Rest")
+                    }
                 )
             }
             item {
@@ -118,16 +133,20 @@ fun WorkoutScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-            items(activeWorkout.exercises, key = { it.id }) { entry ->
-                val input = exerciseInputs.getOrPut(entry.id) { ExerciseInputState() }
+            val supersets = supersetLabels(activeWorkout.exercises.map { it.supersetGroup })
+            itemsIndexed(activeWorkout.exercises, key = { _, entry -> entry.id }) { index, entry ->
                 var notes by remember(entry.id) { mutableStateOf(entry.notes) }
                 ExerciseSessionCard(
                     entry = entry,
+                    supersetLabel = supersets[index],
+                    canSupersetWithNext = index < activeWorkout.exercises.lastIndex,
+                    onSupersetWithNext = { onSupersetWithNext(entry.id) },
+                    onRemoveFromSuperset = { onRemoveFromSuperset(entry.id) },
                     notes = notes,
                     onUpdateNotes = { notes = it; onUpdateExerciseNotes(entry.id, it) },
-                    inputState = input,
-                    onLogSet = { reps, weight, isWarmup -> onLogSet(entry.id, reps, weight, isWarmup) },
-                    onDeleteSet = onDeleteSet,
+                    setActions = setActions,
+                    onAddSet = { onAddSet(entry.id) },
+                    onRestChange = { onRestChange(entry.id, it) },
                     onRemove = { onRemoveExercise(entry.id) },
                 )
             }
@@ -140,10 +159,18 @@ fun WorkoutScreen(
             }
         }
 
+        restState?.let {
+            Spacer(Modifier.height(8.dp))
+            RestTimerBar(state = it, timer = restTimer)
+        }
+
         Spacer(Modifier.height(12.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = onFinishWorkout) { Text("Finish") }
+            Button(onClick = {
+                val anyUnchecked = activeWorkout.exercises.any { e -> e.sets.any { !it.isCompleted } }
+                if (anyUnchecked) showFinishDialog = true else onFinishWorkout()
+            }) { Text("Finish") }
             OutlinedButton(onClick = onBack) { Text("Minimize") }
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { showDiscardDialog = true }) {
@@ -167,22 +194,20 @@ private fun EmptyWorkoutState(onBack: () -> Unit) {
 @Composable
 private fun WorkoutSessionHeader(
     title: String,
+    progress: String,
     elapsedSeconds: Int,
-    restSeconds: Int,
-    isRestRunning: Boolean,
-    onToggleRest: () -> Unit,
-    onResetRest: () -> Unit
+    onStartRest: () -> Unit
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
-            Text("Workout timer: ${formatDuration(elapsedSeconds)}")
+            Text("Workout timer: ${formatDuration(elapsedSeconds)} • $progress")
             Spacer(Modifier.height(8.dp))
-            Text("Rest timer: ${formatDuration(restSeconds)}")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onToggleRest) { Text(if (isRestRunning) "Pause rest" else "Start rest") }
-                OutlinedButton(onClick = onResetRest) { Text("Reset rest") }
+            OutlinedButton(onClick = onStartRest) {
+                Icon(Icons.Default.Timer, contentDescription = null)
+                Spacer(Modifier.width(4.dp))
+                Text("Start rest timer")
             }
         }
     }
@@ -191,107 +216,130 @@ private fun WorkoutSessionHeader(
 @Composable
 private fun ExerciseSessionCard(
     entry: WorkoutExercise,
+    supersetLabel: String?,
+    canSupersetWithNext: Boolean,
+    onSupersetWithNext: () -> Unit,
+    onRemoveFromSuperset: () -> Unit,
     notes: String,
     onUpdateNotes: (String) -> Unit,
-    inputState: ExerciseInputState,
-    onLogSet: (Int, Double, Boolean) -> Unit,
-    onDeleteSet: (String) -> Unit,
+    setActions: SetActions,
+    onAddSet: () -> Unit,
+    onRestChange: (Int) -> Unit,
     onRemove: () -> Unit,
 ) {
     var confirmRemove by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var restMenuOpen by remember { mutableStateOf(false) }
+    var showNotes by remember(entry.id) { mutableStateOf(entry.notes.isNotBlank()) }
+    var showPlates by remember { mutableStateOf(false) }
+
+    if (showPlates) {
+        val nextSet = entry.sets.firstOrNull { !it.isCompleted } ?: entry.sets.lastOrNull()
+        PlateCalculatorDialog(initialKg = nextSet?.weight ?: 0.0, onDismiss = { showPlates = false })
+    }
+
     if (confirmRemove) {
         AlertDialog(
             onDismissRequest = { confirmRemove = false },
             title = { Text("Remove ${entry.exercise.name}?") },
-            text = { Text("Its ${entry.sets.size} logged sets will be deleted from this workout.") },
+            text = { Text("Its sets will be deleted from this workout.") },
             confirmButton = { TextButton(onClick = { confirmRemove = false; onRemove() }) { Text("Remove") } },
             dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Cancel") } },
         )
     }
 
     Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    entry.exercise.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(onClick = { if (entry.sets.isEmpty()) onRemove() else confirmRemove = true }) {
-                    Icon(Icons.Default.Close, contentDescription = "Remove exercise")
+        Column(Modifier.padding(vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp)) {
+                Column(Modifier.weight(1f)) {
+                    if (supersetLabel != null) SupersetLabel(supersetLabel)
+                    Text(
+                        entry.exercise.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Box {
+                    TextButton(onClick = { restMenuOpen = true }) {
+                        Icon(Icons.Default.Timer, contentDescription = null)
+                        Spacer(Modifier.width(4.dp))
+                        Text(formatDuration(entry.restSeconds))
+                    }
+                    DropdownMenu(expanded = restMenuOpen, onDismissRequest = { restMenuOpen = false }) {
+                        REST_PRESETS.forEach { seconds ->
+                            DropdownMenuItem(
+                                text = { Text("Rest ${formatDuration(seconds)}") },
+                                onClick = { onRestChange(seconds); restMenuOpen = false }
+                            )
+                        }
+                    }
+                }
+                Box {
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(Icons.Default.MoreVert, contentDescription = "Exercise options")
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Plate calculator") },
+                            onClick = { showPlates = true; menuOpen = false }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (showNotes) "Hide notes" else "Add notes") },
+                            onClick = { showNotes = !showNotes; menuOpen = false }
+                        )
+                        if (supersetLabel != null) {
+                            DropdownMenuItem(
+                                text = { Text("Remove from superset") },
+                                onClick = { onRemoveFromSuperset(); menuOpen = false }
+                            )
+                        } else if (canSupersetWithNext) {
+                            DropdownMenuItem(
+                                text = { Text("Superset with next") },
+                                onClick = { onSupersetWithNext(); menuOpen = false }
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text("Remove exercise") },
+                            onClick = {
+                                menuOpen = false
+                                if (entry.sets.none { it.isCompleted }) onRemove() else confirmRemove = true
+                            }
+                        )
+                    }
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = notes,
-                onValueChange = onUpdateNotes,
-                label = { Text("Exercise notes") },
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (showNotes) {
                 OutlinedTextField(
-                    value = inputState.reps,
-                    onValueChange = { inputState.reps = it },
-                    label = { Text("Reps") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = inputState.weight,
-                    onValueChange = { inputState.weight = it },
-                    label = { Text("Weight (kg)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
+                    value = notes,
+                    onValueChange = onUpdateNotes,
+                    label = { Text("Exercise notes") },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 )
             }
-            Spacer(Modifier.height(8.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = inputState.isWarmup, onCheckedChange = { inputState.isWarmup = it })
-                    Text("Warm-up")
-                }
-                Button(
-                    onClick = {
-                        val repsCount = inputState.reps.toIntOrNull() ?: 0
-                        val weightValue = inputState.weight.replace(',', '.').toDoubleOrNull() ?: 0.0
-                        onLogSet(repsCount, weightValue, inputState.isWarmup)
-                    },
-                    enabled = (inputState.reps.toIntOrNull() ?: 0) > 0
-                ) { Text("Log set") }
-            }
-            if (entry.sets.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                Text("Logged sets: ${entry.sets.size}", style = MaterialTheme.typography.bodyMedium)
+            Column(Modifier.padding(horizontal = 8.dp)) {
+                SetTableHeader()
+                val labels = setLabels(entry.sets)
+                // Line up "previous" by working-set order, warm-ups with warm-ups.
+                val previousWarmups = entry.previousSets.filter { it.type == SetType.WARMUP }
+                val previousWorking = entry.previousSets.filter { it.type != SetType.WARMUP }
+                var warmupIndex = 0
+                var workingIndex = 0
                 entry.sets.forEachIndexed { index, set ->
-                    LoggedSetRow(index + 1, set, onDelete = { onDeleteSet(set.id) })
+                    val previous = if (set.type == SetType.WARMUP) {
+                        previousWarmups.getOrNull(warmupIndex++)
+                    } else {
+                        previousWorking.getOrNull(workingIndex++)
+                    }
+                    key(set.id) {
+                        SetRow(set = set, label = labels[index], previous = previous, actions = setActions)
+                    }
                 }
+            }
+            TextButton(onClick = onAddSet, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Add, contentDescription = null)
+                Spacer(Modifier.width(4.dp))
+                Text("Add set")
             }
         }
     }
-}
-
-@Composable
-private fun LoggedSetRow(number: Int, set: WorkoutSet, onDelete: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            "$number. ${set.reps} reps @ ${formatWeight(set.weight)} kg" +
-                if (set.type == SetType.WARMUP) " (warm-up)" else "",
-            modifier = Modifier.weight(1f)
-        )
-        IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "Delete set $number") }
-    }
-}
-
-class ExerciseInputState {
-    var reps by mutableStateOf("10")
-    var weight by mutableStateOf("0")
-    var isWarmup by mutableStateOf(false)
 }

@@ -6,11 +6,16 @@ import com.kvrae.gainy.data.remote.GeminiApi
 import com.kvrae.gainy.data.repository.AiRepositoryImpl
 import com.kvrae.gainy.data.repository.ExerciseRepositoryImpl
 import com.kvrae.gainy.data.repository.RoutineRepositoryImpl
+import com.kvrae.gainy.data.repository.SettingsRepositoryImpl
 import com.kvrae.gainy.data.repository.WorkoutRepositoryImpl
 import com.kvrae.gainy.data.storage.KeyValueStore
+import com.kvrae.gainy.data.timer.NoOpRestTimerNotifier
+import com.kvrae.gainy.data.timer.RestTimer
+import com.kvrae.gainy.data.timer.RestTimerNotifier
 import com.kvrae.gainy.domain.repository.AiRepository
 import com.kvrae.gainy.domain.repository.ExerciseRepository
 import com.kvrae.gainy.domain.repository.RoutineRepository
+import com.kvrae.gainy.domain.repository.SettingsRepository
 import com.kvrae.gainy.domain.repository.WorkoutRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -27,11 +32,17 @@ class AppContainer(
     database: AppDatabase,
     store: KeyValueStore,
     geminiApiKey: String,
+    restTimerNotifier: RestTimerNotifier = NoOpRestTimerNotifier,
 ) {
     val exerciseRepository: ExerciseRepository = ExerciseRepositoryImpl(database.exerciseDao())
     val routineRepository: RoutineRepository = RoutineRepositoryImpl(database.routineDao())
-    val workoutRepository: WorkoutRepository =
-        WorkoutRepositoryImpl(database.workoutDao(), database.routineDao())
+    val settingsRepository: SettingsRepository = SettingsRepositoryImpl(store)
+    val restTimer = RestTimer(store, restTimerNotifier)
+    val workoutRepository: WorkoutRepository = WorkoutRepositoryImpl(
+        workoutDao = database.workoutDao(),
+        routineDao = database.routineDao(),
+        defaultRestSeconds = { settingsRepository.settings.value.defaultRestSeconds },
+    )
     val aiRepository: AiRepository by lazy { AiRepositoryImpl(GeminiApi(apiKey = geminiApiKey)) }
 
     private val _isReady = MutableStateFlow(false)

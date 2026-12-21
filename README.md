@@ -31,10 +31,14 @@ iosApp/       Xcode project hosting the shared Compose UI
 ## Key Features
 
 - **Exercise Library**: ~900 built-in exercises with muscles, equipment and instructions; search and filter by muscle.
-- **Routine Management**: Build routines from the library, reorder and edit them.
-- **Session Tracking**: Log sets, reps and weight with a rest timer. The workout in progress is saved as you go,
-  so it survives the app being closed.
-- **History**: Past workouts with per-exercise summaries and total volume.
+- **Routine Management**: Build routines from the library with target sets, reps, weight and rest per exercise.
+- **Session Tracking**: Sets are pre-filled from your routine targets or last session, with last session's numbers
+  shown alongside; check them off as you go. Warm-up, drop and failure sets, RPE, supersets and swipe to delete.
+  The workout in progress is saved as you go, so it survives the app being closed.
+- **Rest Timer**: Starts automatically when you check off a set, with per-exercise rest times, and alerts you in the
+  background when rest is over.
+- **Plate Calculator** and **kg / lb** units.
+- **History**: Past workouts with per-exercise summaries and total volume; open one to edit or delete it.
 - **Personal Records**: Best estimated 1RM per exercise from working sets (warm-ups excluded).
 - **AI Assistant**: Integration with Gemini 2.5 Flash for training advice and routine suggestions.
 - **Privacy First**: All workout data is stored locally on your device.

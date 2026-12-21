@@ -31,12 +31,13 @@ import androidx.compose.ui.unit.dp
 import com.kvrae.gainy.domain.model.SetType
 import com.kvrae.gainy.domain.model.Workout
 import com.kvrae.gainy.presentation.common.formatDate
-import com.kvrae.gainy.presentation.common.formatWeight
+import com.kvrae.gainy.presentation.common.asWeight
 import kotlin.math.roundToLong
 
 @Composable
 fun HistoryScreen(
     history: List<Workout>,
+    onOpenWorkout: (Workout) -> Unit,
     onDeleteWorkout: (String) -> Unit,
 ) {
     var pendingDelete by remember { mutableStateOf<Workout?>(null) }
@@ -67,21 +68,21 @@ fun HistoryScreen(
         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
     ) {
         items(history, key = { it.id }) { workout ->
-            WorkoutHistoryCard(workout, onDelete = { pendingDelete = workout })
+            WorkoutHistoryCard(workout, onClick = { onOpenWorkout(workout) }, onDelete = { pendingDelete = workout })
         }
     }
 }
 
 @Composable
-private fun WorkoutHistoryCard(workout: Workout, onDelete: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+private fun WorkoutHistoryCard(workout: Workout, onClick: () -> Unit, onDelete: () -> Unit) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(workout.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
                         "${formatDate(workout.startedAt)} • ${workout.durationSeconds / 60} min • " +
-                            "${formatWeight(workout.totalVolume())} kg volume",
+                            "${workout.totalVolume().asWeight()} volume",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -95,9 +96,10 @@ private fun WorkoutHistoryCard(workout: Workout, onDelete: () -> Unit) {
             workout.exercises.forEach { entry ->
                 val working = entry.sets.filter { it.type != SetType.WARMUP }
                 val best = working.maxByOrNull { it.weight }
+                val bestWeight = best?.weight?.asWeight()
                 val summary = buildString {
                     append("${working.size} sets")
-                    if (best != null) append(" • best ${formatWeight(best.weight)} kg × ${best.reps}")
+                    if (best != null) append(" • best $bestWeight × ${best.reps}")
                 }
                 Text("${entry.exercise.name}: $summary", style = MaterialTheme.typography.bodyMedium)
             }

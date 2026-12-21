@@ -3,6 +3,8 @@ package com.kvrae.gainy.presentation
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import com.kvrae.gainy.presentation.workout.SetActions
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -20,10 +22,15 @@ import com.kvrae.gainy.presentation.chat.ChatViewModel
 import com.kvrae.gainy.presentation.dashboard.DashboardScreen
 import com.kvrae.gainy.presentation.navigation.ChatRoute
 import com.kvrae.gainy.presentation.history.HistoryScreen
+import com.kvrae.gainy.presentation.history.WorkoutDetailScreen
+import com.kvrae.gainy.presentation.history.WorkoutDetailViewModel
+import com.kvrae.gainy.presentation.navigation.WorkoutDetailRoute
 import com.kvrae.gainy.presentation.navigation.HistoryRoute
 import com.kvrae.gainy.presentation.navigation.HomeRoute
 import com.kvrae.gainy.presentation.navigation.RoutineEditorRoute
 import com.kvrae.gainy.presentation.navigation.RoutinesRoute
+import com.kvrae.gainy.presentation.navigation.SettingsRoute
+import com.kvrae.gainy.presentation.settings.SettingsScreen
 import com.kvrae.gainy.presentation.routines.RoutineEditorScreen
 import com.kvrae.gainy.presentation.routines.RoutineEditorViewModel
 import com.kvrae.gainy.presentation.navigation.WorkoutRoute
@@ -40,6 +47,7 @@ fun NavigationHost(
     viewModel: WorkoutViewModel,
     chatViewModel: ChatViewModel,
     container: AppContainer,
+    platformSettings: @Composable () -> Unit = {},
 ) {
     val openWorkout = { navController.navigate(WorkoutRoute) { launchSingleTop = true } }
 
@@ -79,7 +87,7 @@ fun NavigationHost(
         }
         composable<RoutineEditorRoute> { entry ->
             val routineId = entry.toRoute<RoutineEditorRoute>().routineId
-            val editorViewModel = viewModel { RoutineEditorViewModel(routineId, container.routineRepository) }
+            val editorViewModel = viewModel { RoutineEditorViewModel(routineId, container.routineRepository, container.settingsRepository) }
             val pickerViewModel = viewModel { ExercisesViewModel(container.exerciseRepository) }
             RoutineEditorScreen(
                 viewModel = editorViewModel,
@@ -92,15 +100,25 @@ fun NavigationHost(
             WorkoutScreen(
                 state = state,
                 pickerViewModel = pickerViewModel,
+                restTimer = container.restTimer,
                 onBack = { navController.popBackStack() },
                 onUpdateNotes = { viewModel.updateWorkoutNotes(it) },
                 onUpdateExerciseNotes = { exerciseId, note ->
                     viewModel.updateExerciseNotes(exerciseId, note)
                 },
-                onLogSet = { exerciseId, reps, weight, isWarmup ->
-                    viewModel.logSet(exerciseId, reps, weight, isWarmup)
+                setActions = remember(viewModel) {
+                    SetActions(
+                        onValuesChange = viewModel::updateSet,
+                        onTypeChange = viewModel::setSetType,
+                        onRpeChange = viewModel::setSetRpe,
+                        onToggleCompleted = viewModel::toggleSetCompleted,
+                        onDelete = viewModel::deleteSet,
+                    )
                 },
-                onDeleteSet = { viewModel.deleteSet(it) },
+                onAddSet = { viewModel.addSet(it) },
+                onRestChange = { id, seconds -> viewModel.setRestSeconds(id, seconds) },
+                onSupersetWithNext = { viewModel.supersetWithNext(it) },
+                onRemoveFromSuperset = { viewModel.removeFromSuperset(it) },
                 onAddExercise = { viewModel.addExercise(it.id) },
                 onRemoveExercise = { viewModel.removeExercise(it) },
                 onFinishWorkout = {
@@ -116,8 +134,14 @@ fun NavigationHost(
         composable<HistoryRoute> {
             HistoryScreen(
                 history = state.history,
+                onOpenWorkout = { navController.navigate(WorkoutDetailRoute(it.id)) },
                 onDeleteWorkout = { viewModel.deleteWorkout(it) },
             )
+        }
+        composable<WorkoutDetailRoute> { entry ->
+            val workoutId = entry.toRoute<WorkoutDetailRoute>().workoutId
+            val detailViewModel = viewModel { WorkoutDetailViewModel(workoutId, container.workoutRepository) }
+            WorkoutDetailScreen(viewModel = detailViewModel, onBack = { navController.popBackStack() })
         }
         composable<ExercisesRoute> {
             val exercisesViewModel = viewModel { ExercisesViewModel(container.exerciseRepository) }
@@ -131,6 +155,13 @@ fun NavigationHost(
                 exerciseId = entry.toRoute<ExerciseDetailRoute>().exerciseId,
                 repository = container.exerciseRepository,
                 onBack = { navController.popBackStack() },
+            )
+        }
+        composable<SettingsRoute> {
+            SettingsScreen(
+                repository = container.settingsRepository,
+                onBack = { navController.popBackStack() },
+                extraContent = platformSettings,
             )
         }
         composable<ChatRoute> {

@@ -2,6 +2,7 @@ package com.kvrae.gainy.presentation
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,9 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.kvrae.gainy.presentation.navigation.ChatRoute
+import com.kvrae.gainy.presentation.navigation.SettingsRoute
+import com.kvrae.gainy.presentation.common.LocalWeightUnit
+import androidx.compose.runtime.CompositionLocalProvider
 import com.kvrae.gainy.presentation.navigation.TopLevelDestination
 import com.kvrae.gainy.di.AppContainer
 import com.kvrae.gainy.presentation.chat.ChatViewModel
@@ -25,7 +29,7 @@ import com.kvrae.gainy.ui.theme.GainyTheme
 
 /** Shared entry point used by both the Android activity and the iOS view controller. */
 @Composable
-fun App(container: AppContainer) {
+fun App(container: AppContainer, platformSettings: @Composable () -> Unit = {}) {
     GainyTheme {
         val isReady by container.isReady.collectAsStateWithLifecycle()
         if (!isReady) {
@@ -35,10 +39,18 @@ fun App(container: AppContainer) {
             return@GainyTheme
         }
         val workoutViewModel = viewModel {
-            WorkoutViewModel(container.workoutRepository, container.routineRepository)
+            WorkoutViewModel(container.workoutRepository, container.routineRepository, container.restTimer)
         }
         val chatViewModel = viewModel { ChatViewModel(container.aiRepository) }
-        GainyApp(viewModel = workoutViewModel, chatViewModel = chatViewModel, container = container)
+        val settings by container.settingsRepository.settings.collectAsStateWithLifecycle()
+        CompositionLocalProvider(LocalWeightUnit provides settings.weightUnit) {
+            GainyApp(
+                viewModel = workoutViewModel,
+                chatViewModel = chatViewModel,
+                container = container,
+                platformSettings = platformSettings
+            )
+        }
     }
 }
 
@@ -47,7 +59,8 @@ fun App(container: AppContainer) {
 fun GainyApp(
     viewModel: WorkoutViewModel,
     chatViewModel: ChatViewModel,
-    container: AppContainer
+    container: AppContainer,
+    platformSettings: @Composable () -> Unit = {}
 ) {
     val navController = rememberNavController()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -66,6 +79,9 @@ fun GainyApp(
                     actions = {
                         IconButton(onClick = { navController.navigate(ChatRoute) }) {
                             Icon(Icons.Default.AutoAwesome, contentDescription = "AI Assistant")
+                        }
+                        IconButton(onClick = { navController.navigate(SettingsRoute) }) {
+                            Icon(Icons.Default.Settings, contentDescription = "Settings")
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -103,7 +119,8 @@ fun GainyApp(
             state = state,
             viewModel = viewModel,
             chatViewModel = chatViewModel,
-            container = container
+            container = container,
+            platformSettings = platformSettings
         )
     }
 }

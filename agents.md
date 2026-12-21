@@ -22,14 +22,20 @@ The project follows a separation of concerns across three primary layers:
 ### A. Domain Layer (`com.kvrae.gainy.domain`)
 - **Models (`model/`)**: Pure Kotlin data classes (`Exercise`, `Routine`, `Workout`, `WorkoutSet`, `PersonalRecord`, `ChatMessage`).
   A `Workout` with `endedAt == null` is the active (in-progress) workout; there is at most one.
+  Sets start as planned (`isCompleted = false`, pre-filled from routine targets or the last session) and are
+  checked off; finishing a workout deletes unchecked sets. Weights are always stored in **kilograms**; convert
+  with `kgTo`/`toKg` (`usecase/Units.kt`) and format with `formatWeight`/`asWeight()` using `LocalWeightUnit`.
+- **Settings**: `UserSettings` (weight unit, default rest) via `SettingsRepository`, stored in `KeyValueStore`.
 - **Repository Interfaces (`repository/`)**: `ExerciseRepository`, `RoutineRepository`, `WorkoutRepository`, `AiRepository`.
-- **Logic (`usecase/`)**: pure functions such as `estimateOneRepMax`.
+- **Logic (`usecase/`)**: pure, unit-tested functions: `estimateOneRepMax`, units, superset grouping, plate calculator.
 
 ### B. Data Layer (`com.kvrae.gainy.data`)
 - **Database (`local/`)**: Room KMP (`AppDatabase`, entities, DAOs, `Mappers.kt`) with the bundled SQLite driver.
   Schemas are exported to `shared/schemas/`; bump the version and add a migration for every schema change.
 - **Implementations (`repository/`)**: Room-backed `ExerciseRepositoryImpl` (also seeds the library on first launch),
   `RoutineRepositoryImpl`, `WorkoutRepositoryImpl` (PRs are derived from working sets), and `AiRepositoryImpl`.
+- **Rest timer (`timer/RestTimer`)**: app-wide, persisted end time; platforms supply a `RestTimerNotifier`
+  (Android: notification + alarm in `androidApp/.../timer/`; iOS: `IosRestTimerNotifier`).
 - **Legacy import (`legacy/`)**: one-time import of the pre-Room JSON blob from `KeyValueStore` (`storage/`).
 - **Remote (`remote/`)**: `GeminiApi`, a Ktor client for the Gemini REST `generateContent` endpoint.
 - **DI (`di/AppContainer`)**: manual container, one per process; runs seeding + legacy import and exposes `isReady`.
@@ -38,7 +44,9 @@ The project follows a separation of concerns across three primary layers:
 - **State Management**: UDF with ViewModels exposing `uiState`.
 - **Navigation**: type-safe `@Serializable` routes in `navigation/Routes.kt`; bottom tabs are `TopLevelDestination`
   (Home, Routines, History, Exercises). Workout, chat, routine editor and exercise detail are full-screen routes.
-- **Screens**: `dashboard/`, `routines/` (list + editor + `ExercisePickerDialog`), `exercises/`, `history/`, `workout/`, `chat/`.
+- **Screens**: `dashboard/`, `routines/` (list + editor + `ExercisePickerDialog`), `exercises/`, `history/`
+  (list + editable `WorkoutDetailScreen`), `workout/` (set table `SetRow`, `RestTimerBar`, `PlateCalculatorDialog`),
+  `settings/`, `chat/`. Platform-only settings are injected through `App(platformSettings = …)`.
 - **AI Assistant**: `ChatScreen` uses **Gemini 2.5 Flash** via an API key.
 - **Common**: Reusable components in `presentation/common/`.
 
