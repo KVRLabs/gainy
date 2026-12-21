@@ -39,7 +39,12 @@ iosApp/       Xcode project hosting the shared Compose UI
   background when rest is over.
 - **Plate Calculator** and **kg / lb** units.
 - **History**: Past workouts with per-exercise summaries and total volume; open one to edit or delete it.
-- **Personal Records**: Best estimated 1RM per exercise from working sets (warm-ups excluded).
+- **Personal Records**: Heaviest weight, best estimated 1RM, best set volume and rep records (1–12 reps) per exercise,
+  from working sets (warm-ups excluded). Workouts that set a record get a PR badge.
+- **Progress**: Per-exercise charts (est. 1RM, heaviest set, volume over 3 months, a year or all time), a workout
+  calendar, weekly streak, and working sets per muscle each week. Every chart has a table view.
+- **Body Measurements**: Log body weight, body fat and eight tape measurements (cm or in, following the weight unit),
+  with a chart for each.
 - **AI Assistant**: Integration with Gemini 2.5 Flash for training advice and routine suggestions.
 - **Privacy First**: All workout data is stored locally on your device.
 

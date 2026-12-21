@@ -26,8 +26,13 @@ The project follows a separation of concerns across three primary layers:
   checked off; finishing a workout deletes unchecked sets. Weights are always stored in **kilograms**; convert
   with `kgTo`/`toKg` (`usecase/Units.kt`) and format with `formatWeight`/`asWeight()` using `LocalWeightUnit`.
 - **Settings**: `UserSettings` (weight unit, default rest) via `SettingsRepository`, stored in `KeyValueStore`.
-- **Repository Interfaces (`repository/`)**: `ExerciseRepository`, `RoutineRepository`, `WorkoutRepository`, `AiRepository`.
-- **Logic (`usecase/`)**: pure, unit-tested functions: `estimateOneRepMax`, units, superset grouping, plate calculator.
+- **Progress (`ProgressModels.kt`, `BodyMeasurement.kt`)**: `LoggedSet` (a completed set of a finished workout, from
+  `WorkoutRepository.observeLoggedSets()`) feeds all statistics. Body measurements are stored in kg / % / cm.
+- **Repository Interfaces (`repository/`)**: `ExerciseRepository`, `RoutineRepository`, `WorkoutRepository`,
+  `BodyMeasurementRepository`, `SettingsRepository`, `AiRepository`.
+- **Logic (`usecase/`)**: pure, unit-tested functions: `estimateOneRepMax`, units, superset grouping, plate calculator,
+  and `Progress.kt` (exercise records, per-session history, `recordsByWorkout` for PR badges, weekly sets per muscle,
+  weekly streak). Compute statistics here, not in ViewModels or SQL.
 
 ### B. Data Layer (`com.kvrae.gainy.data`)
 - **Database (`local/`)**: Room KMP (`AppDatabase`, entities, DAOs, `Mappers.kt`) with the bundled SQLite driver.
@@ -42,6 +47,8 @@ The project follows a separation of concerns across three primary layers:
 
 ### C. Presentation Layer (`com.kvrae.gainy.presentation`)
 - **State Management**: UDF with ViewModels exposing `uiState`.
+- **Charts (`charts/`)**: dependency-free Canvas `LineChart`, `ColumnChart` and `HorizontalBars` inside `ChartCard`,
+  which adds a title and a table view. One series per chart, no dual axes, values in text colors, tap for tooltips.
 - **Navigation**: type-safe `@Serializable` routes in `navigation/Routes.kt`; bottom tabs are `TopLevelDestination`
   (Home, Routines, History, Exercises). Workout, chat, routine editor and exercise detail are full-screen routes.
 - **Screens**: `dashboard/`, `routines/` (list + editor + `ExercisePickerDialog`), `exercises/`, `history/`

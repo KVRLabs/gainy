@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import com.kvrae.gainy.data.local.entity.CompletedSetRow
 import com.kvrae.gainy.data.local.entity.SetWithExercise
 import com.kvrae.gainy.data.local.entity.WorkoutEntity
 import com.kvrae.gainy.data.local.entity.WorkoutExerciseEntity
@@ -35,6 +36,20 @@ abstract class WorkoutDao {
         """
     )
     abstract fun observeWorkingSets(): Flow<List<SetWithExercise>>
+
+    @Query(
+        """
+        SELECT e.id AS exerciseId, e.name AS exerciseName, e.primaryMuscles AS primaryMuscles,
+               w.id AS workoutId, w.startedAt AS workoutStartedAt, s.weight, s.reps, s.type
+        FROM workout_sets s
+        JOIN workout_exercises we ON we.id = s.workoutExerciseId
+        JOIN workouts w ON w.id = we.workoutId
+        JOIN exercises e ON e.id = we.exerciseId
+        WHERE s.isCompleted = 1 AND w.endedAt IS NOT NULL
+        ORDER BY w.startedAt, we.position, s.position
+        """
+    )
+    abstract fun observeCompletedSets(): Flow<List<CompletedSetRow>>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract suspend fun insertWorkout(workout: WorkoutEntity)

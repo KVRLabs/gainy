@@ -5,6 +5,7 @@ import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.ui.graphics.vector.ImageVector
 import kotlinx.serialization.Serializable
 
@@ -14,6 +15,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object ChatRoute
 @Serializable data object ExercisesRoute
 @Serializable data object HistoryRoute
+@Serializable data object ProgressRoute
+@Serializable data object BodyRoute
 @Serializable data class WorkoutDetailRoute(val workoutId: String)
 @Serializable data object SettingsRoute
 @Serializable data class RoutineEditorRoute(val routineId: String? = null)
@@ -28,5 +31,6 @@ enum class TopLevelDestination(
     HOME(HomeRoute, "Home", Icons.Filled.Home),
     ROUTINES(RoutinesRoute, "Routines", Icons.AutoMirrored.Filled.ListAlt),
     HISTORY(HistoryRoute, "History", Icons.Filled.History),
+    PROGRESS(ProgressRoute, "Progress", Icons.Filled.Insights),
     EXERCISES(ExercisesRoute, "Exercises", Icons.Filled.FitnessCenter),
 }

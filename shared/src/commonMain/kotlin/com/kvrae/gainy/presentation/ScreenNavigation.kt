@@ -13,6 +13,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.kvrae.gainy.di.AppContainer
 import com.kvrae.gainy.presentation.exercises.ExerciseDetailScreen
+import com.kvrae.gainy.presentation.exercises.ExerciseDetailViewModel
 import com.kvrae.gainy.presentation.exercises.ExercisesScreen
 import com.kvrae.gainy.presentation.exercises.ExercisesViewModel
 import com.kvrae.gainy.presentation.navigation.ExerciseDetailRoute
@@ -26,7 +27,13 @@ import com.kvrae.gainy.presentation.history.WorkoutDetailScreen
 import com.kvrae.gainy.presentation.history.WorkoutDetailViewModel
 import com.kvrae.gainy.presentation.navigation.WorkoutDetailRoute
 import com.kvrae.gainy.presentation.navigation.HistoryRoute
+import com.kvrae.gainy.presentation.body.BodyScreen
+import com.kvrae.gainy.presentation.body.BodyViewModel
+import com.kvrae.gainy.presentation.navigation.BodyRoute
 import com.kvrae.gainy.presentation.navigation.HomeRoute
+import com.kvrae.gainy.presentation.navigation.ProgressRoute
+import com.kvrae.gainy.presentation.progress.ProgressScreen
+import com.kvrae.gainy.presentation.progress.ProgressViewModel
 import com.kvrae.gainy.presentation.navigation.RoutineEditorRoute
 import com.kvrae.gainy.presentation.navigation.RoutinesRoute
 import com.kvrae.gainy.presentation.navigation.SettingsRoute
@@ -134,9 +141,20 @@ fun NavigationHost(
         composable<HistoryRoute> {
             HistoryScreen(
                 history = state.history,
+                prsByWorkout = state.prsByWorkout,
                 onOpenWorkout = { navController.navigate(WorkoutDetailRoute(it.id)) },
                 onDeleteWorkout = { viewModel.deleteWorkout(it) },
             )
+        }
+        composable<ProgressRoute> {
+            val progressViewModel = viewModel {
+                ProgressViewModel(container.workoutRepository, container.bodyMeasurementRepository)
+            }
+            ProgressScreen(viewModel = progressViewModel, onOpenBody = { navController.navigate(BodyRoute) })
+        }
+        composable<BodyRoute> {
+            val bodyViewModel = viewModel { BodyViewModel(container.bodyMeasurementRepository) }
+            BodyScreen(viewModel = bodyViewModel, onBack = { navController.popBackStack() })
         }
         composable<WorkoutDetailRoute> { entry ->
             val workoutId = entry.toRoute<WorkoutDetailRoute>().workoutId
@@ -151,11 +169,11 @@ fun NavigationHost(
             )
         }
         composable<ExerciseDetailRoute> { entry ->
-            ExerciseDetailScreen(
-                exerciseId = entry.toRoute<ExerciseDetailRoute>().exerciseId,
-                repository = container.exerciseRepository,
-                onBack = { navController.popBackStack() },
-            )
+            val exerciseId = entry.toRoute<ExerciseDetailRoute>().exerciseId
+            val detailViewModel = viewModel {
+                ExerciseDetailViewModel(exerciseId, container.exerciseRepository, container.workoutRepository)
+            }
+            ExerciseDetailScreen(viewModel = detailViewModel, onBack = { navController.popBackStack() })
         }
         composable<SettingsRoute> {
             SettingsScreen(

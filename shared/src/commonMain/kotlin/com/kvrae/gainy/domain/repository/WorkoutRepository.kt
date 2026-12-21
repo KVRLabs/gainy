@@ -1,5 +1,6 @@
 package com.kvrae.gainy.domain.repository
 
+import com.kvrae.gainy.domain.model.LoggedSet
 import com.kvrae.gainy.domain.model.PersonalRecord
 import com.kvrae.gainy.domain.model.SetType
 import com.kvrae.gainy.domain.model.Workout
@@ -10,6 +11,9 @@ interface WorkoutRepository {
     fun observeActiveWorkout(): Flow<Workout?>
     fun observeHistory(): Flow<List<Workout>>
     fun observePersonalRecords(): Flow<List<PersonalRecord>>
+
+    /** Completed sets of all finished workouts, oldest first (for progress statistics). */
+    fun observeLoggedSets(): Flow<List<LoggedSet>>
     fun observeWorkout(id: String): Flow<Workout?>
     suspend fun updateWorkoutDetails(id: String, title: String, notes: String)
 

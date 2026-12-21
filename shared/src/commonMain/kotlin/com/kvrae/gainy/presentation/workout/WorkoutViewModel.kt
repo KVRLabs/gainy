@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kvrae.gainy.data.timer.RestTimer
 import com.kvrae.gainy.domain.model.PersonalRecord
+import com.kvrae.gainy.domain.model.RecordType
 import com.kvrae.gainy.domain.model.Routine
 import com.kvrae.gainy.domain.model.SetType
 import com.kvrae.gainy.domain.model.Workout
@@ -11,6 +12,8 @@ import com.kvrae.gainy.domain.model.WorkoutSet
 import com.kvrae.gainy.domain.repository.RoutineRepository
 import com.kvrae.gainy.domain.repository.WorkoutRepository
 import com.kvrae.gainy.domain.usecase.isLastInSuperset
+import com.kvrae.gainy.domain.usecase.recordsByWorkout
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -22,6 +25,8 @@ data class WorkoutUiState(
     val history: List<Workout> = emptyList(),
     val personalRecords: List<PersonalRecord> = emptyList(),
     val activeWorkout: Workout? = null,
+    /** workoutId -> exerciseId -> records set in that workout. */
+    val prsByWorkout: Map<String, Map<String, Set<RecordType>>> = emptyMap(),
 )
 
 class WorkoutViewModel(
@@ -35,8 +40,9 @@ class WorkoutViewModel(
         workouts.observeHistory(),
         workouts.observePersonalRecords(),
         workouts.observeActiveWorkout(),
-    ) { routineList, history, records, active ->
-        WorkoutUiState(routineList, history, records, active)
+        workouts.observeLoggedSets().map { recordsByWorkout(it) },
+    ) { routineList, history, records, active, prs ->
+        WorkoutUiState(routineList, history, records, active, prs)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WorkoutUiState())
 
     fun deleteRoutine(routineId: String) {
